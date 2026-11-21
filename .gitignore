@@ -12,8 +12,6 @@ TODO.md
 /.agents/
 /.codex/
 /.aws/
-/m2-facts.jsonl
-/m2-reference.jsonl
-/m2-index.jsonl
+/m2-*.jsonl
 /reference/
 /*.log

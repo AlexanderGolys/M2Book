@@ -1,5 +1,5 @@
--- Render one editable reference page per record of a facts file; the page
--- format is described in M2Book/reference/pages.m2.
+-- Render the book page of each extracted object, including runtime facts
+-- and curated replacements, for reference browsing and hover documentation.
 --
 -- Usage:
 --   M2 --script scripts/render_markdown.m2 [m2-facts.jsonl] [book/src]

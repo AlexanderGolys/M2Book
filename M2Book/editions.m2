@@ -5,13 +5,13 @@
 curatedSources = toAbsolutePath(currentFileDirectory | "curated/")
 shellQuote = s -> "'" | replace("'", "'\\\\''", s) | "'"
 
--- The curated edition of a package's book, written below dir; the package
--- directory.
-writeCuratedBook = (pkg, dir, opts) -> (
-    destination := toAbsolutePath(dir | "/" | pkg#"pkgname");
+-- The curated edition of a package's book, written in bookDir with links to
+-- other books in the directories bookDirectory gives; the book directory.
+writeCuratedBook = (pkg, bookDir, opts, bookDirectory) -> (
+    destination := toAbsolutePath bookDir;
     if substring(0, #curatedSources, destination | "/") === curatedSources then
         error "M2Book: build outside curated/ to preserve the edited sources";
-    bookDir := writeBookEdition(pkg, dir, opts, "Curated");
+    writeBookEdition(pkg, bookDir, opts, "Curated", bookDirectory);
     overrides := curatedSources | pkg#"pkgname";
     if isDirectory overrides then (
         if run("cp -R -- " | shellQuote(overrides | "/.") | " " | shellQuote bookDir) != 0 then
@@ -19,8 +19,9 @@ writeCuratedBook = (pkg, dir, opts) -> (
     bookDir
 )
 
--- edition => the function writing a package's book in it below a directory
+-- edition => the function writing a package's book in it in a directory
 bookEditions = hashTable {
     "Curated" => writeCuratedBook,
-    "Generated" => (pkg, dir, opts) -> writeBookEdition(pkg, dir, opts, "Generated")
+    "Generated" => (pkg, bookDir, opts, bookDirectory) ->
+        writeBookEdition(pkg, bookDir, opts, "Generated", bookDirectory)
 }

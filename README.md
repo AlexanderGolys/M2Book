@@ -158,14 +158,14 @@ location. Keep a custom checkpoint directory exclusive to one extractor version.
 The outputs are ignored by git:
 
 - `m2-facts.jsonl`: runtime facts and documentation source information.
-- `reference/src/`: reference Markdown pages, including missing documentation
-  markers and runtime facts.
-- `m2-reference.jsonl`: complete facts with editable documentation overlaid.
+- `reference/src/`: book Markdown pages, rendered through `bookPage` with runtime facts.
+- `m2-reference.jsonl`: complete runtime facts.
 - `m2-index.jsonl`: the index m2-ls reads.
 
-Machine facts remain separate from editable prose, so re-extraction preserves
-documentation improvements. After editing the reference pages by hand, refresh the
-runtime facts and assemble them with the existing prose, skipping rendering so the
+Hover documentation is the book page itself, including curated overrides.
+Markdown is not parsed back into structured facts. Machine facts remain separate
+from editable prose, so re-extraction preserves documentation improvements.
+After editing the reference pages by hand, refresh the runtime facts and assemble them with the existing prose, skipping rendering so the
 edited pages are kept:
 
 ```sh

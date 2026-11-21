@@ -37,10 +37,10 @@ operatorMethodRecord = (sym, formKind, formName, attrs) -> (
         {},
         null);
     fillMissingFields(base, hashTable {
-        FormFun => formName,
-        ArityFun => operatorArity formName,
-        SideFun => operatorSide formName,
-        FlexibleFun => member("Flexible", attrStrings)
+        Form => formName,
+        Arity => operatorArity formName,
+        Side => operatorSide formName,
+        Flexible => member("Flexible", attrStrings)
     })
 )
 
@@ -57,7 +57,7 @@ assignmentForms = sym -> (
     specific := select(toList ms, m ->
         instance(m, Sequence) and any(drop(toList m, 1), t -> not genericAssignTypes#?t));
     apply(specific, m -> hashTable {
-        DomainFun => apply(drop(toList m, 1), referenceKey)
+        Domain => apply(drop(toList m, 1), referenceKey)
     }))
 
 operatorInfoForSymbol = sym -> if operatorAttributes#?sym then (
@@ -76,11 +76,11 @@ operatorInfoForSymbol = sym -> if operatorAttributes#?sym then (
         )
     );
     base := hashTable {
-        TokenFun => toString sym,
-        FormsFun => forms,
-        AttributesFun => new HashTable from attrMap
+        Token => toString sym,
+        Forms => forms,
+        Attributes => new HashTable from attrMap
     };
-    if #assignments > 0 then base = merge(base, hashTable {AssignmentFun => assignments}, last);
+    if #assignments > 0 then base = merge(base, hashTable {Assignment => assignments}, last);
     base
 )
 
@@ -90,9 +90,9 @@ operatorInfoForSymbol = sym -> if operatorAttributes#?sym then (
 -- postfix, flexible) lives in the `operator` field, not per installation.
 operatorExtras = (sym, db, entriesByName) -> (
     new HashTable from {
-        KindFun => "operator",
-        OperatorFun => operatorInfoForSymbol(sym),
-        MethodsFun => methodRecords(sym, sym, db, entriesByName)
+        Kind => "operator",
+        Operator => operatorInfoForSymbol(sym),
+        Methods => methodRecords(sym, sym, db, entriesByName)
     }
 )
 

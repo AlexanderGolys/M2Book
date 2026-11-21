@@ -68,13 +68,13 @@ typeExtras = (name, parentOf, ancestorsOf, childrenOf, instancesOf) -> (
     parentKey := if parentName =!= null then referenceKey parentName;
     baseAncestors := ancestorsOf#name;
     new MutableHashTable from {
-        KindFun => "type",
-        ParentFun => parentKey,
-        AncestorsFun => ancestorsExcludingSelfAndParent(baseAncestors, parentKey),
-        SubtypesFun => apply(sort unique (childrenOf#name ?? {}), referenceKey),
-        InstancesFun => apply(sort unique (instancesOf#name ?? {}), referenceKey),
-        ConstructorsFun => {},
-        CommonOperationsFun => {}
+        Kind => "type",
+        Parent => parentKey,
+        Ancestors => ancestorsExcludingSelfAndParent(baseAncestors, parentKey),
+        Subtypes => apply(sort unique (childrenOf#name ?? {}), referenceKey),
+        Instances => apply(sort unique (instancesOf#name ?? {}), referenceKey),
+        Constructors => {},
+        CommonOperations => {}
     })
 
 extractType = (name, sym, value, db, entriesByName, parentOf, ancestorsOf, childrenOf, instancesOf) -> fillMissingFields(

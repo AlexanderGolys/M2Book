@@ -16,9 +16,11 @@ newPackage(
     DebuggingMode => false
 )
 
+-- @##issue descrtiption
+
 export {
     -- the book in the browser, as viewHelp shows the documentation
-    "viewBook", "Edition",
+    "viewBook", "Edition", "Serve",
     "bookPage", "generateBookBase", "installBookTools",
     -- facts about objects gathered from the running session
     "ObjectFacts", "objectFacts", "packageObjectFacts",
@@ -35,6 +37,9 @@ load "./M2Book/viewer.m2"
 -- Facts about objects from the running session, for the book and the m2-ls index.
 load "./M2Book/reference.m2"
 
+
+-- exportFrom_Core {"style"}
+
 beginDocumentation()
 
 doc ///
@@ -48,16 +53,16 @@ Node
       M2Book presents the Macaulay2 documentation as a book: a page for every
       object, with the methods installed on a function as sections of its page,
       documented or not. @TO viewBook@ opens it in the browser, as @TO viewHelp@
-      opens the HTML documentation; the book is rendered and served by mdBook.
+      opens the HTML documentation; the book is rendered by mdBook.
 
       The book has two editions. The generated edition is the baseline,
       written from the installed documentation by @TO generateBookBase@ and
       replaced whenever it is generated again. The curated edition is the book
-      itself: edited pages, kept in the {\tt curated} directory of the package,
+      itself: edited pages, kept in the {\tt curated}  directory of the package,
       replace their generated counterparts, while every other page follows the
       current baseline. @TO viewBook@ shows the curated edition unless told
       otherwise.
-
+      
       @TO "MarkdownDocs"@ provides essentially the original documentation
       browsing experience through a different rendering engine. It preserves
       the original content and organization in Markdown and mdBook. Keeping
@@ -72,11 +77,12 @@ Node
       holding them, and @TO writeLSPIndex@ writes them as the index the m2-ls
       language server reads.
     Example
-      needsPackage "Graphs";
+      needsPackage "Graphs"; 
       class bookPage (degree, Digraph, Thing)
   Subnodes
     viewBook
     Edition
+    Serve
     bookPage
     generateBookBase
     installBookTools
@@ -104,12 +110,15 @@ Node
       the address of the page
   Consequences
     Item
-      the book of the package documenting the key is written below the
-      application directory, in {\tt M2Book/curated} or {\tt M2Book/generated},
-      the first time it is viewed in a session
+      the book of the package documenting the key is written and built the
+      first time it is viewed in a session, beside the package's HTML
+      documentation where @TO installPackage@ would install it: the book in
+      {\tt curated} or {\tt generated}, and its mdBook source in
+      {\tt markdown/curated} or {\tt markdown/generated}, below
+      {\tt share/doc/Macaulay2/PKG} of the install prefix
     Item
-      {\tt mdbook serve} serves the book in the background, each book on its own
-      port, until Macaulay2 exits, and the browser opens the page
+      the browser opens the page, as a file; a served book is served in the
+      background, each book on its own port, until Macaulay2 exits
   Description
     Text
       This is @TO viewHelp@ for the book. Without a key it opens the book of
@@ -117,8 +126,7 @@ Node
       when the key is a method. A package name opens the front page of its book.
     CannedExample
       i1 : viewBook (degree, Digraph, Thing)
-
-      o1 = http://127.0.0.1:3000/_degree.html#degreedigraphthing
+      o1 = file://.../share/doc/Macaulay2/Graphs/curated/_degree.html#degreedigraphthing
     Text
       The option @TO Edition@ chooses the edition: the generated edition can be
       opened beside the curated one, to compare an edited page with the current
@@ -126,7 +134,14 @@ Node
     CannedExample
       i2 : viewBook((degree, Digraph, Thing), Edition => "Generated")
 
-      o2 = http://127.0.0.1:3001/_degree.html#degreedigraphthing
+      o2 = file://.../share/doc/Macaulay2/Graphs/generated/_degree.html#degreedigraphthing
+    Text
+      With the option @TO Serve@ the book is served instead, and rebuilt while
+      it is being edited.
+    CannedExample
+      i3 : viewBook("Graphs", Serve => true)
+
+      o3 = http://127.0.0.1:3000/index.html
     Text
       Missing book tools are installed first, after confirmation, by
       @TO installBookTools@. The result of @TO about@ is a list of keys, so an
@@ -148,7 +163,24 @@ Node
     CannedExample
       i1 : viewBook("Graphs", Edition => "Generated")
 
-      o1 = http://127.0.0.1:3001/index.html
+      o1 = file://.../share/doc/Macaulay2/Graphs/generated/index.html
+  SeeAlso
+    viewBook
+Node
+  Key
+    Serve
+  Headline
+    whether the book is served
+  Description
+    Text
+      An option of @TO viewBook@: {\tt false}, the default, builds the book once
+      in a session and opens it as a file, so that links between the books of
+      packages resolve; {\tt true} serves it with {\tt mdbook serve} in the
+      background, rebuilding it whenever it is written again, which suits editing.
+    CannedExample
+      i1 : viewBook("Graphs", Serve => true)
+
+      o1 = http://127.0.0.1:3000/index.html
   SeeAlso
     viewBook
 Node
@@ -163,7 +195,7 @@ Node
     key:
       a documentation key, such as a function, a method key, or a string
   Outputs
-    :MdDocument
+    :MdFile
       the page showing the key, as in the generated edition
   Description
     Text
@@ -248,7 +280,6 @@ Node
   SeeAlso
     viewBook
     writeMdDocs
-    writeBookFiles
 Node
   Key
     installBookTools
@@ -293,7 +324,8 @@ Node
       Facts about an object are a hash table with string keys: the fields of
       a record of the m2-ls index, with their documentation-derived fields too.
       It is shown as a summary of its main facts; every field is available by
-      its key.
+      its key. Applying @TO markdown@ renders these facts as a Markdown document,
+      which the book includes alongside the explanations.
     Example
       facts = objectFacts "allowableThreads"
       facts#"mutable"
@@ -401,7 +433,11 @@ Node
       The index is a JSON Lines file: a meta record listing the packages a
       fresh session makes available, then one record for each object, with the
       facts of @TO objectFacts@ that a language server needs and the Markdown
-      it shows on hover. The m2-ls language server downloads the index of the
+      it shows on hover. Hover text is the book page, with runtime facts and
+      any curated replacement, rendered through the same Markdown interface.
+      Editing that page changes the hover without changing the structured
+      runtime facts; Markdown is not converted back into those fields.
+      The m2-ls language server downloads the index of the
       standard distribution from the releases of M2Book, so it rarely needs to
       be written by hand; this is how that index is made.
     CannedExample
@@ -415,6 +451,100 @@ Node
   SeeAlso
     objectFacts
 ///
+
+doc ///
+  Key
+     simpleDocFrob
+    (simpleDocFrob, ZZ, Matrix)
+    [simpleDocFrob, Limit]
+  Headline
+    a sample documentation node
+  Usage
+    x = simpleDocFrob(n,M)
+  Inputs
+    n:ZZ         -- positive
+    M:Matrix     -- which is square
+    Limit => ZZ  -- as an @TO Option@
+     multiline descriptions
+     are sometimes useful
+  Outputs
+    x:Matrix
+      A block diagonal matrix with {\tt n}
+      copies of {\tt M} along the diagonal
+  Consequences
+   Item
+    The first side effect of the function, if any, is described here.
+   Item
+    The second side effect of the function is described here, and so on.
+  Description
+   Text
+     Each paragraph of text begins with "Text".  The following
+     line starts a sequence of Macaulay2 example input lines.
+
+     The output in the following example was automatically generated at the time
+     of package installation.
+   Example
+     M = matrix"1,2;3,4";
+     simpleDocFrob(3,M)
+   Text
+     @SUBSECTION "A new section"@
+
+     The following example was generated by the documentation author.
+   CannedExample
+      i1 : 4+
+           4
+
+      o1 = 8
+
+      i1000 : 2+2
+
+      o1000 = 4
+   Text
+     See @ TO "docExample" @ for the code used to create this documentation.
+
+  Synopsis
+   Heading
+    a different way to use this method
+   Usage
+    simpleDocFrom_n M
+   Inputs
+    :ZZ
+    :Matrix
+   Outputs
+    :Matrix
+   Consequences
+    Item
+     There may be specific consequences.
+   Description
+    Text
+     Paragraph specific to this usage.
+     Itemized lists can be created with the "Tree" keyword:
+    Tree
+     :A heading
+       "Macaulay2Doc :: matrix(List)"
+       :A subheading containing @TT "Hypertext"@
+         ZZ
+	 Matrix
+     :Another heading
+       @TO2 {"Macaulay2Doc :: matrix(List)", "A link with arbitrary headline"}@.
+
+  Acknowledgement
+    Acknowledge funding sources or collaborators here.
+  Contributors
+    Acknowledge contributors who are not listed as authors here.
+  References
+    Provide references for further reading.
+  Citation
+    Here is how to cite this package.
+  Caveat
+    This is not a particularly useful function.
+  SeeAlso
+    matrix
+    "Macaulay2Doc :: directSum(List)"
+///
+
+
+
 
 TEST ///
   -- the book layout: installed methods are sections of their function's page

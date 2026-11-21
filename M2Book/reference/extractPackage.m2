@@ -38,12 +38,12 @@ categoriseExports = pkg -> (
         )
     ));
     hashTable {
-        FunctionsFun => sort funcs,
-        OperatorsFun => sort ops,
-        TypesFun => sort types,
-        ConfigVarsFun => sort configs,
-        HistoryVarsFun => sort history,
-        ObjectsFun => sort objs
+        Functions => sort funcs,
+        Operators => sort ops,
+        Types => sort types,
+        ConfigVars => sort configs,
+        HistoryVars => sort history,
+        Objects => sort objs
     }
 )
 
@@ -53,14 +53,14 @@ categoriseExports = pkg -> (
 -- ---------------------------------------------------------------------------
 
 authorRecord = entry -> (
-    result := new MutableHashTable from {NameFun => "", EmailFun => "", HomepageFun => ""};
+    result := new MutableHashTable from {Name => "", Email => "", Homepage => ""};
     scan(entry, opt -> (
         if instance(opt, Option) then (
             key := toString first opt;
             val := toString last opt;
-            if key === "Name" then result#NameFun = val
-                else if key === "Email" then result#EmailFun = val
-                else if key === "HomePage" then result#HomepageFun = val
+            if key === "Name" then result#Name = val
+                else if key === "Email" then result#Email = val
+                else if key === "HomePage" then result#Homepage = val
         )
     ));
     new HashTable from result
@@ -71,7 +71,7 @@ authorList = info -> (
     if raw === null or not instance(raw, List) then {}
         else apply(raw, entry -> (
         author := authorRecord entry;
-        author#NameFun
+        author#Name
     )
     )
 )
@@ -86,15 +86,15 @@ packageExtras = (name, pkg) -> (
     info := readPackage pkg;
     categorised := categoriseExports pkg;
     new MutableHashTable from {
-        KindFun => "package",
-        TitleFun => shortNameForRecordName(name),
-        VersionFun => try toString info#Version,
-        AuthorsFun => authorList info,
-        ExportsFun => hashTable {
-            FunctionsFun => apply(categorised#FunctionsFun, referenceKey),
-            OperatorsFun => apply(categorised#OperatorsFun, referenceKey),
-            TypesFun => apply(categorised#TypesFun, referenceKey),
-            ObjectsFun => apply(categorised#ObjectsFun, referenceKey)
+        Kind => "package",
+        Title => shortNameForRecordName(name),
+        Version => try toString info#Version,
+        Authors => authorList info,
+        Exports => hashTable {
+            Functions => apply(categorised#Functions, referenceKey),
+            Operators => apply(categorised#Operators, referenceKey),
+            Types => apply(categorised#Types, referenceKey),
+            Objects => apply(categorised#Objects, referenceKey)
         }
     }
 )

@@ -9,6 +9,9 @@ load "./reference/extractFunc.m2"
 load "./reference/extractType.m2"
 load "./reference/extractOperator.m2"
 load "./reference/extractPackage.m2"
+ObjectFacts = new Type of HashTable
+ObjectFacts.synonym = "object facts"
+
 -- the reference pages of a corpus, and the LSP index assembled from them
 load "./reference/pages.m2"
 load "./reference/index.m2"
@@ -87,14 +90,14 @@ buildTypeCrossReferences := recordsByName -> (
         rec := recordsByName#name;
         if rec === null then
             return;
-        if rec#KindFun === "function" or rec#KindFun === "methodFunction" then (
-            funcNorm := rec#NormalizedNameFun;
-            tv := if rec#?TypicalValueFieldFun and rec#TypicalValueFieldFun =!= null then rec#TypicalValueFieldFun;
+        if rec#Kind === "function" or rec#Kind === "methodFunction" then (
+            funcNorm := rec#NormalizedName;
+            tv := if rec#?TypicalValueField and rec#TypicalValueField =!= null then rec#TypicalValueField;
             if tv =!= null then
                 constructorsForType#tv = append(constructorsForType#tv ?? {}, funcNorm);
-            meths := if rec#?MethodsFun then rec#MethodsFun else {};
+            meths := if rec#?Methods then rec#Methods else {};
             scan(meths, m -> (
-                domain := if m#?DomainFun then m#DomainFun else {};
+                domain := if m#?Domain then m#Domain else {};
                 scan(domain, d -> commonOpsForType#d = append(commonOpsForType#d ?? {}, funcNorm))
             ))
         )
@@ -112,13 +115,13 @@ buildOptionKeyCrossReferences := recordsByName -> (
         rec := recordsByName#name;
         if rec === null then
             return;
-        if rec#KindFun === "function" or rec#KindFun === "methodFunction" then (
-            funcNorm := rec#NormalizedNameFun;
-            opts := if rec#?OptionsFun then rec#OptionsFun else {};
-            meths := if rec#?MethodsFun then rec#MethodsFun else {};
-            allOpts := join(opts, flatten apply(meths, m -> if m#?OptionsFun then m#OptionsFun else {}));
-            scan(allOpts, o -> if instance(o, HashTable) and o#?KeyFun then (
-                k := o#KeyFun;
+        if rec#Kind === "function" or rec#Kind === "methodFunction" then (
+            funcNorm := rec#NormalizedName;
+            opts := if rec#?Options then rec#Options else {};
+            meths := if rec#?Methods then rec#Methods else {};
+            allOpts := join(opts, flatten apply(meths, m -> if m#?Options then m#Options else {}));
+            scan(allOpts, o -> if instance(o, HashTable) and o#?Key then (
+                k := o#Key;
                 optionKeyFor#k = append(optionKeyFor#k ?? {}, funcNorm)
             ))
         )
@@ -132,25 +135,25 @@ buildOptionKeyCrossReferences := recordsByName -> (
 -- second-pass behavior.
 enrichCrossReferences := present -> (
     recordsByName := new MutableHashTable;
-    scan(present, r -> recordsByName#(r#NameFun) = r);
+    scan(present, r -> recordsByName#(r#Name) = r);
     (constructorsForType, commonOpsForType) := buildTypeCrossReferences recordsByName;
-    scan(select(present, r -> r#KindFun === "type"), rec -> (
-        typeNorm := rec#NormalizedNameFun;
-        typeName := rec#NameFun;
-        rec#ConstructorsFun = sort unique join(
+    scan(select(present, r -> r#Kind === "type"), rec -> (
+        typeNorm := rec#NormalizedName;
+        typeName := rec#Name;
+        rec#Constructors = sort unique join(
             sort unique(constructorsForType#typeNorm ?? {}),
             sort unique(constructorsForType#typeName ?? {})
         );
-        rec#CommonOperationsFun = sort unique join(
+        rec#CommonOperations = sort unique join(
             sort unique(commonOpsForType#typeNorm ?? {}),
             sort unique(commonOpsForType#typeName ?? {})
         )
     ));
     optionKeyFor := buildOptionKeyCrossReferences recordsByName;
-    scan(select(present, r -> r#KindFun === "symbol"), rec -> (
-        rec#OptionKeyForFun = sort unique join(
-            sort unique(optionKeyFor#(rec#NormalizedNameFun) ?? {}),
-            sort unique(optionKeyFor#(rec#NameFun) ?? {})
+    scan(select(present, r -> r#Kind === "symbol"), rec -> (
+        rec#OptionKeyFor = sort unique join(
+            sort unique(optionKeyFor#(rec#NormalizedName) ?? {}),
+            sort unique(optionKeyFor#(rec#Name) ?? {})
         )
     ));
     present
@@ -299,14 +302,14 @@ buildReference = (debugNames, targetPackages) -> (
             else extractObject(name, sym, val, db, docEntriesByName);
         rec := new MutableHashTable from extracted;
         if packageNode then (
-            rec#PackageFun = referenceKey name;
-            rec#AliasesFun = sort {
+            rec#(symbol Package) = referenceKey name;
+            rec#Aliases = sort {
                 name | "$" | name,
                 "Package$" | name
             }
         );
-        rec#DocEntriesFun = docEntriesForName(docEntriesByName, name);
-        rec#LastUpdateFun = nowIso;
+        rec#DocEntries = docEntriesForName(docEntriesByName, name);
+        rec#LastUpdate = nowIso;
         rec
     ));
     present := select(records, r -> r =!= null);
@@ -332,7 +335,7 @@ writeObjectFacts = (outputPath, debugNames, targetPackages) -> (
                << "] extracting package " << label << " ..." << endl << flush;
         packageTimed := elapsedTiming (packageRecords := buildReference(debugNames, group));
         packageMethods := sum apply(packageRecords,
-            r -> if r#?MethodsFun then #(r#MethodsFun) else 0);
+            r -> if r#?Methods then #(r#Methods) else 0);
         records = join(records, packageRecords);
         -- A debug-name pass is a shard (currently Core), not a complete
         -- package. Only full package passes may publish package checkpoints.
@@ -356,7 +359,7 @@ writeObjectFacts = (outputPath, debugNames, targetPackages) -> (
     scan(records, record -> out << recordToJSON(new HashTable from record) << endl);
     close out;
     nRecords := #records;
-    nMethods := sum apply(records, r -> if r#?MethodsFun then #(r#MethodsFun) else 0);
+    nMethods := sum apply(records, r -> if r#?Methods then #(r#Methods) else 0);
     nUnits := nRecords + nMethods;
     stderr << "-- wrote " << toString nRecords << " records to " << outputPath << endl;
     stderr << "-- extraction timing (wall): " << toString wallSeconds << "s total" << endl;
@@ -384,9 +387,6 @@ freshSessionPackages = () -> (
 -----------------------------------------------------------------------------
 -- Facts about objects
 -----------------------------------------------------------------------------
-
-ObjectFacts = new Type of HashTable
-ObjectFacts.synonym = "object facts"
 
 -- The fields relating a record to the others extracted with it.
 crossReferenceFields = {"constructors", "common_operations", "option_key_for"}
@@ -421,7 +421,7 @@ objectFacts Thing := key -> (
     name := toString sym;
     pkgname := packageForSymbol sym;
     if pkgname === null then error("objectFacts: ", name, " belongs to no package");
-    records := select(buildReference({name}, {pkgname}), record -> record#NameFun === name);
+    records := select(buildReference({name}, {pkgname}), record -> record#Name === name);
     if #records == 0 then error("objectFacts: no facts recorded for ", name);
     facts := objectFactsOf first records;
     -- extracted alone, an object has no others to relate to: unknown, not none

@@ -20,7 +20,13 @@ assembleIndex = (dir, facts) -> (
     succeeds(runScript("render_markdown.m2", {facts, dir | "/pages"}), "rendering");
     succeeds(runScript("assemble_jsonl.m2",
         {dir | "/pages", facts, dir | "/reference.jsonl", dir | "/index.jsonl"}), "assembly");
-    readRecords(dir | "/index.jsonl"))
+    records := readRecords(dir | "/index.jsonl");
+    scan(drop(records, 1), record -> (
+        page := dir | "/pages/" | last separate("[$]", record#"package") | "/" |
+            record#"kind" | "/" | record#"normalized_name" | ".md";
+        expect(record#"markdown" === get page, "hover containing the book page verbatim", null)
+    ));
+    records)
 
 optionNamed = (options, key) -> first select(options, option -> option#"key" == key)
 
@@ -72,7 +78,11 @@ testCase("invalid source spans are recovered", () -> (
 testCase("source locations skip Core's wrappers", () -> (
     dir := scratchDirectory "m2book-locations";
     facts := recordsByName readRecords extractFacts(dir, "Core",
-        {"End", "method", "errorDepth", "ascii", "+"});
+        {"End", "method", "errorDepth", "ascii", "+", "ideal"});
+    expect(facts#"ideal"#"source_location" === null,
+        "no definition inferred from an occurrence of ideal", null);
+    expect(facts#"ideal"#"source" === null,
+        "no call site presented as ideal's definition", null);
     -- functions with options are located at their body, not at Core's wrapper
     expect(match("/Hom\\.m2$", facts#"End"#"source_location"#"filename"), "End in Hom.m2", null);
     expect(containsText(facts#"End"#"source", "End ="), "the definition of End", null);
@@ -110,6 +120,14 @@ testCase("options survive the pipeline", () -> (
     degreeLimit = optionNamed(end#"options", "DegreeLimit");
     expect(degreeLimit#"valueType" == "$Core$ZZ", "the documented type as a reference", null);
     expect(degreeLimit#"defaultType" == "$Core$Nothing", "the default class as a reference", null);
+    editedPage := dir | "/pages/Core/" | end#"kind" | "/" | end#"normalized_name" | ".md";
+    editedMarkdown := get editedPage | "\n## Editorial heading\n\n### Arbitrary prose\n\n```m2\n## inside code\n```\n";
+    editedPage << editedMarkdown << close;
+    succeeds(runScript("assemble_jsonl.m2",
+        {dir | "/pages", facts, dir | "/reference.jsonl", dir | "/index.jsonl"}), "edited page assembly");
+    edited := (recordsByName drop(readRecords(dir | "/index.jsonl"), 1))#"End";
+    expect(edited#"markdown" === editedMarkdown, "edited headings and code kept verbatim", null);
+    expect(edited#"options" === end#"options", "runtime options independent of page structure", null);
     -- every field the index carries is declared by its schema
     definitions := (fromJSON get(repositoryRoot | "m2-index.schema.json"))#"$defs";
     declared := name -> set keys definitions#name#"properties";

@@ -4,36 +4,36 @@ needsPackage "Text"
 
 -- ---------------------------------------------------------------------------
 -- Schema field vocabulary. The record HashTables are keyed by capitalised
--- `*Fun` symbols rather than string literals, so the field set is a single,
+-- symbols rather than string literals, so the field set is a single,
 -- renameable, cross-file-referenceable vocabulary -- an editor can rename
--- `KindFun` everywhere; it cannot rename the string "kind". The `Fun` suffix
--- keeps them clear of the M2 builtins their capitalised names would otherwise
--- be (Options, Version, Authors, TypicalValue, Name, Email, ...).
+-- `Kind` everywhere; it cannot rename the string "kind". A field named like a
+-- symbol with a value (the type `Package`) is quoted with `symbol` wherever the
+-- key is evaluated.
 --
--- The on-the-wire JSON key is DERIVED from the symbol: drop `Fun`, convert
--- CamelCase to snake_case. That reproduces every field name except the handful
--- the schema happens to spell in camelCase, listed explicitly in
--- `irregularFields` (plus the function-level `typical_value`, whose symbol
--- would otherwise derive to `typical_value_field`). String keys -- the
--- `properties` flag map, the operator `attributes` form names -- are data, not
--- schema fields, and pass through unchanged.
+-- The on-the-wire JSON key is DERIVED from the symbol: CamelCase converted to
+-- snake_case. That reproduces every field name except the handful the schema
+-- happens to spell in camelCase, listed explicitly in `irregularFields` (plus
+-- the function-level `typical_value`, whose symbol would otherwise derive to
+-- `typical_value_field`). String keys -- the `properties` flag map, the
+-- operator `attributes` form names -- are data, not schema fields, and pass
+-- through unchanged.
 -- The field vocabulary, protected so they are stable key tokens (and so the
 -- package-close check catches a mistyped field name as an unset symbol). The
 -- on-the-wire strings are NOT listed here -- they are derived below.
 schemaFields = {
-    KindFun, NameFun, NormalizedNameFun, SlugFun, ExtraKeysFun, AliasesFun,
-    PackageFun, ClassFun, PropertiesFun, TagsFun, ProtectedFun, MutableFun, BriefFun,
-    DescriptionFun, ExamplesFun, SeeAlsoFun, SourceFun, SourceLocationFun,
-    DocSourceFun, LastUpdateFun, VAddedFun, VLastChangeFun, DocEntriesFun,
-    DomainFun, DomainDescriptionFun, EvaluatedOptionsFun, TypicalValueFun,
-    ExactFun, CodomainDescriptionFun, OptionsFun, OptionPassingFun, ValueStringFun, OptionKeyForFun,
-    SizeFun, TypicalValueFieldFun, MethodsFun, FormFun, ArityFun, SideFun,
-    FlexibleFun, TokenFun, FormsFun, AttributesFun, AssignmentFun, OperatorFun, KeyFun,
-    DefaultFun, DefaultTypeFun, ValueTypeFun, PossibleValuesFun, RawFun, FilenameFun, StartRowFun,
-    StartColFun, StopRowFun, StopColFun, LinenumFun, PathFun, ParentFun,
-    AncestorsFun, SubtypesFun, InstancesFun, ConstructorsFun, CommonOperationsFun,
-    TitleFun, VersionFun, AuthorsFun, ExportsFun, FunctionsFun, OperatorsFun,
-    TypesFun, ObjectsFun, ConfigVarsFun, HistoryVarsFun, EmailFun, HomepageFun
+    Kind, Name, NormalizedName, Slug, ExtraKeys, Aliases,
+    symbol Package, Class, Properties, Tags, Protected, Mutable, Brief,
+    Description, Examples, SeeAlso, Source, SourceLocation,
+    DocSource, LastUpdate, VAdded, VLastChange, DocEntries,
+    Domain, DomainDescription, EvaluatedOptions, TypicalValue,
+    Exact, CodomainDescription, Options, OptionPassing, ValueString, OptionKeyFor,
+    Size, TypicalValueField, Methods, Form, Arity, Side,
+    Flexible, Token, Forms, Attributes, Assignment, Operator, Key,
+    Default, DefaultType, ValueType, PossibleValues, Raw, Filename, StartRow,
+    StartCol, StopRow, StopCol, Linenum, Path, Parent,
+    Ancestors, Subtypes, Instances, Constructors, CommonOperations,
+    Title, Version, Authors, Exports, Functions, Operators,
+    Types, Objects, ConfigVars, HistoryVars, Email, Homepage
 }
 scan(schemaFields, protect)
 
@@ -41,26 +41,26 @@ scan(schemaFields, protect)
 -- derives by CamelCase->snake_case below); `typical_value` is the function-level
 -- field whose symbol would otherwise derive to `typical_value_field`.
 irregularFields = hashTable {
-    DomainDescriptionFun => "domainDescription",
-    CodomainDescriptionFun => "codomainDescription",
-    TypicalValueFun => "typicalValue",
-    EvaluatedOptionsFun => "evaluatedOptions",
-    ValueTypeFun => "valueType",
-    DefaultTypeFun => "defaultType",
-    PossibleValuesFun => "possibleValues",
-    TypicalValueFieldFun => "typical_value"
+    DomainDescription => "domainDescription",
+    CodomainDescription => "codomainDescription",
+    TypicalValue => "typicalValue",
+    EvaluatedOptions => "evaluatedOptions",
+    ValueType => "valueType",
+    DefaultType => "defaultType",
+    PossibleValues => "possibleValues",
+    TypicalValueField => "typical_value"
 }
 
 camelToSnake = s -> replace("^_", "", toLower replace("([A-Z])", "_\\1", s))
 
 -- A record key's JSON field name: symbols derive (irregular overrides first,
--- else drop `Fun` + CamelCase->snake); string keys are data, kept verbatim.
+-- else CamelCase->snake); string keys are data, kept verbatim.
 jsonFieldKey = k -> (
     if not instance(k, Symbol) then
         k
         else if irregularFields#?k then
         irregularFields#k
-        else camelToSnake replace("Fun$", "", toString k)
+        else camelToSnake toString k
 )
 
 -- Recursively rewrite a record's symbol keys to their JSON field names; string
@@ -265,9 +265,9 @@ sourceLocationFor = x -> (
     if filename === null then return null;
     if instance(lp#0, String) then
         try hashTable {
-        FilenameFun => filename,
-        StartRowFun => lp#1, StartColFun => lp#2,
-        StopRowFun => lp#3, StopColFun => lp#4
+        Filename => filename,
+        StartRow => lp#1, StartCol => lp#2,
+        StopRow => lp#3, StopCol => lp#4
     }
 )
 
@@ -315,7 +315,7 @@ methodSourceLocation = signature -> (
     implementation := try lookup signature;
     location := if instance(implementation, Function) then functionSourceLocation implementation
         else sourceLocationFor signature;
-    if location =!= null and location#FilenameFun =!= typicalValueDeclarations then location
+    if location =!= null and location#Filename =!= typicalValueDeclarations then location
 )
 
 -- Cache file contents: the full corpus has many records per source file, and
@@ -330,11 +330,11 @@ fileLinesFor = fn -> (
 sourceTextFor = loc -> (
     if loc === null then
         return null;
-    lns := fileLinesFor loc#FilenameFun;
+    lns := fileLinesFor loc#Filename;
     if lns === null then
         return null;
-    sr := loc#StartRowFun;
-    er := loc#StopRowFun;
+    sr := loc#StartRow;
+    er := loc#StopRow;
     if not (not (instance(sr, ZZ) and instance(er, ZZ)) or sr < 1 or er > #lns or sr > er) then
         demark("\n", take(lns, {sr - 1, er - 1}))
 )
@@ -433,14 +433,14 @@ buildDocEntriesByName = db -> (
     scan(docKeys, key -> (
         baseName := recordNameFromDocKey key;
         if db#?key then
-            result#baseName = append(result#baseName ?? {}, hashTable {KeyFun => key, RawFun => db#key});
+            result#baseName = append(result#baseName ?? {}, hashTable {Key => key, Raw => db#key});
     ));
     result
 )
 
 docEntriesForName = (entriesByName, name) -> entriesByName#(shortNameForRecordName(name)) ?? {}
 
-docKeysForName = (entriesByName, name) -> apply(docEntriesForName(entriesByName, name), entry -> entry#KeyFun)
+docKeysForName = (entriesByName, name) -> apply(docEntriesForName(entriesByName, name), entry -> entry#Key)
 
 -- Rendering M2 help is one of the most expensive per-record operations. A
 -- callable previously rendered the same parent help in extractCommon,
@@ -852,9 +852,9 @@ docSourceForName = (db, name) -> (
         return null;
     linenumStr := regexCap1(///"linenum"[[:space:]]*=>[[:space:]]*([0-9]+)///, raw);
     hashTable {
-        FilenameFun => filename,
-        LinenumFun => if linenumStr =!= null then value linenumStr,
-        PathFun => resolveDocSourcePath filename
+        Filename => filename,
+        Linenum => if linenumStr =!= null then value linenumStr,
+        Path => resolveDocSourcePath filename
     }
 )
 
@@ -922,38 +922,38 @@ fillMissingFields = (base, extras) -> (
 -- ---------------------------------------------------------------------------
 
 methodBaseRecord = (name, normalizedName, packageKey, domain, typicalValue) -> hashTable {
-    KindFun => "function",
-    NameFun => name,
-    NormalizedNameFun => normalizedName,
-    SlugFun => null,
-    ExtraKeysFun => {},
-    AliasesFun => {},
-    PackageFun => packageKey,
-    ClassFun => "",
-    PropertiesFun => emptyHash,
-    TagsFun => {},
-    BriefFun => "",
-    DescriptionFun => "",
-    ExamplesFun => {},
-    SeeAlsoFun => {},
-    LastUpdateFun => "",
-    VAddedFun => null,
-    VLastChangeFun => null,
-    DomainFun => domain,
-    DomainDescriptionFun => emptyHash,
-    EvaluatedOptionsFun => null,
-    TypicalValueFun => typicalValue,
+    Kind => "function",
+    Name => name,
+    NormalizedName => normalizedName,
+    Slug => null,
+    ExtraKeys => {},
+    Aliases => {},
+    symbol Package => packageKey,
+    Class => "",
+    Properties => emptyHash,
+    Tags => {},
+    Brief => "",
+    Description => "",
+    Examples => {},
+    SeeAlso => {},
+    LastUpdate => "",
+    VAdded => null,
+    VLastChange => null,
+    Domain => domain,
+    DomainDescription => emptyHash,
+    EvaluatedOptions => null,
+    TypicalValue => typicalValue,
     -- typicalValue is a LOWER BOUND by default: the result is an instance of it
     -- (possibly a subtype), which M2 cannot distinguish from an exact type. Set
     -- `exact` true (by hand) only when the return type is precise; the
     -- typechecker must otherwise treat the result as any subtype.
-    ExactFun => false,
-    CodomainDescriptionFun => "",
-    OptionsFun => {},
+    Exact => false,
+    CodomainDescription => "",
+    Options => {},
     -- Per-installation source: filled by methodRecords from `locate`/`code` of
     -- the actual signature Sequence; null for operator forms (no installation).
-    SourceFun => null,
-    SourceLocationFun => null
+    Source => null,
+    SourceLocation => null
 }
 
 -- ---------------------------------------------------------------------------
@@ -967,11 +967,9 @@ extractCommon = (name, sym, value, db, entriesByName) -> (
     protection := isSymbolProtected sym;
     -- Resolve the documentation once and derive brief/description from it.
     h := helpForRecord(sym, name);
-    -- Method-function values point at the shared dispatch machinery; use their
-    -- symbol's declaration instead. Other objects prefer their implementation,
-    -- falling back to their symbol's declaration when no body is recorded.
+    -- Symbol locations record occurrences, which can be calls rather than
+    -- definitions. Method-function values locate shared dispatch machinery.
     srcLoc := if kind =!= "methodFunction" then valueSourceLocation value;
-    if srcLoc === null then srcLoc = sourceLocationFor sym;
     -- "runtime value" tag for symbols whose value is runtime-set data/config.
     tags := tagsForRecord(db, entriesByName, name);
     if hasDynamicValue(sym, value) then
@@ -984,30 +982,30 @@ extractCommon = (name, sym, value, db, entriesByName) -> (
     if #extras != 0 then
         fullDescription = (if #fullDescription != 0 then fullDescription | "\n\n" else "") | extras;
     new HashTable from {
-        KindFun => kind,
-        NameFun => name,
-        NormalizedNameFun => normalizedNameForRecordName(name),
-        SlugFun => null, -- not auto-generated (per schema)
-        ExtraKeysFun => extraKeysForRecord(entriesByName, name),
-        AliasesFun => aliasesForName(sym, name),
-        PackageFun => referenceKey(packageForSymbol sym),
-        ClassFun => referenceKey(className),
-        PropertiesFun => propertiesFromClass(className),
-        TagsFun => tags,
+        Kind => kind,
+        Name => name,
+        NormalizedName => normalizedNameForRecordName(name),
+        Slug => null, -- not auto-generated (per schema)
+        ExtraKeys => extraKeysForRecord(entriesByName, name),
+        Aliases => aliasesForName(sym, name),
+        symbol Package => referenceKey(packageForSymbol sym),
+        Class => referenceKey(className),
+        Properties => propertiesFromClass(className),
+        Tags => tags,
         -- wire form: the Indeterminate enum becomes the schema's `boolean?`
         -- null (unknown); true/false pass through unchanged.
-        ProtectedFun => (if protection =!= Indeterminate then protection),
-        MutableFun => (if protection =!= Indeterminate then not protection),
-        BriefFun => briefFromHelp h,
-        DescriptionFun => fullDescription,
-        ExamplesFun => examplesFromHelp h,
-        SeeAlsoFun => seeAlsoFromHelp h,
-        SourceFun => sourceTextFor srcLoc,
-        SourceLocationFun => srcLoc,
-        DocSourceFun => docSourceForName(db, name),
-        LastUpdateFun => "",
-        VAddedFun => null, -- M2 exposes no per-symbol version info
-        VLastChangeFun => null
+        Protected => (if protection =!= Indeterminate then protection),
+        Mutable => (if protection =!= Indeterminate then not protection),
+        Brief => briefFromHelp h,
+        Description => fullDescription,
+        Examples => examplesFromHelp h,
+        SeeAlso => seeAlsoFromHelp h,
+        Source => sourceTextFor srcLoc,
+        SourceLocation => srcLoc,
+        DocSource => docSourceForName(db, name),
+        LastUpdate => "",
+        VAdded => null, -- M2 exposes no per-symbol version info
+        VLastChange => null
     }
 )
 
@@ -1016,7 +1014,7 @@ extractCommon = (name, sym, value, db, entriesByName) -> (
 -- fact about the object; omit the value dump for those (keep it for genuine constants).
 extractObject = (name, sym, value, db, entriesByName) -> fillMissingFields(
     extractCommon(name, sym, value, db, entriesByName),
-    hashTable {ValueStringFun => if not hasDynamicValue(sym, value) then safeString value}
+    hashTable {ValueString => if not hasDynamicValue(sym, value) then safeString value}
 )
 
 -- A protected enum-member symbol (an option key and/or value, e.g. Verbose,
@@ -1025,7 +1023,7 @@ extractObject = (name, sym, value, db, entriesByName) -> fillMissingFields(
 -- introspectable at compile time, so it is not captured here.
 extractSymbol = (name, sym, value, db, entriesByName) -> fillMissingFields(
     extractCommon(name, sym, value, db, entriesByName),
-    hashTable {OptionKeyForFun => {}}
+    hashTable {OptionKeyFor => {}}
 )
 
 -- A builtin hashtable or dictionary (e.g. typicalValues, operatorAttributes,
@@ -1033,7 +1031,7 @@ extractSymbol = (name, sym, value, db, entriesByName) -> fillMissingFields(
 -- some of these hold thousands of entries.
 extractTable = (name, sym, value, db, entriesByName) -> fillMissingFields(
     extractCommon(name, sym, value, db, entriesByName),
-    hashTable {SizeFun => (try #value)}
+    hashTable {Size => (try #value)}
 )
 
 recordToJSON = record -> toJSON jsonReady record

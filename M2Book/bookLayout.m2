@@ -15,12 +15,12 @@ markdownDocsInternal := name -> value MarkdownDocs#"private dictionary"#name
 documentationPage := markdownDocsInternal "documentationPage"
 onlinePage := markdownDocsInternal "onlinePage"
 plainText := markdownDocsInternal "plainText"
-noteCallout := markdownDocsInternal "noteCallout"
 packageRawDocumentation := markdownDocsInternal "packageRawDocumentation"
 packageSymbolTags := markdownDocsInternal "packageSymbolTags"
 packageTags := markdownDocsInternal "packageTags"
 packageDirectoryOptions := markdownDocsInternal "packageDirectoryOptions"
 writePackageDirectory := markdownDocsInternal "writePackageDirectory"
+directoryIn := markdownDocsInternal "directoryIn"
 -- the keys of a layout, as writePackageDirectory takes it
 Documents := markdownDocsInternal "Documents"
 PageOf := markdownDocsInternal "PageOf"
@@ -158,7 +158,7 @@ headingIdentifier := text -> replace(///\s///, "-", toLower replace(
 
 -- A link target's location; an installed page named by its path is a page of its own.
 targetLocation := method()
-targetLocation Sequence := page -> append(page, null)
+targetLocation Sequence := BasicList => page -> append(page, null)
 targetLocation DocumentTag := bookLocation
 
 -- A link target's page on the Macaulay2 website, or null.
@@ -168,36 +168,42 @@ targetWebsitePage DocumentTag := documentationPage
 
 -- A link's text, as code when it is the name of its target.
 targetName := method()
-targetName Sequence := page -> null
+targetName Sequence := Nothing => page -> null
 targetName DocumentTag := format
 linkText := (target, text) -> if text === {targetName target} then {
-    MdCode first text
+    MdCodeSpan first text
 } else text
 
--- The book layout's ResolveLink: a target shown in a linked package is linked at
--- its page, and at its heading when it is a chapter; any other target at its page
--- on the website. Link text naming the target is code.
-resolveBookLink = (link, linked, style, sourcePackage) -> (
+-- The directory of a package's book relative to the book of another package,
+-- for books side by side.
+siblingBook = (sourcePackage, pkgname) -> "../" | pkgname | "/"
+
+-- The book layout's ResolveLink, for books whose directories bookDirectory gives
+-- relative to each other: a target shown in a linked package is linked at its
+-- page, and at its heading when it is a chapter; any other target at its page on
+-- the website. Link text naming the target is code.
+resolveBookLink = bookDirectory -> (link, linked, style, sourcePackage) -> (
     target := first link;
     text := linkText(target, drop(toList link, 1));
     location := targetLocation target;
     if location =!= null and (linked === true or member(location#0, linked)) then (
         (pkgname, page, heading) := location;
         if style === "wikilink" then
-            Wikilink prepend(
+            MdWikilink prepend(
                 concatenate(pkgname, "/", page, if heading =!= null then ("#",
                     heading)), text
             )
         else if style === "markdown" then
             MdLink prepend(concatenate(
-                if pkgname =!= sourcePackage then ("../", pkgname, "/"), page, ".md",
+                if pkgname =!= sourcePackage then
+                    bookDirectory(sourcePackage, pkgname), page, ".md",
                 if heading =!= null then ("#", headingIdentifier heading)
             ), text)
         else error("M2Book: unknown LinkStyle ", toString style)
     ) else (
         website := targetWebsitePage target;
         if website === null then
-            new MarkdownInline from append(text, " (missing documentation)")
+            MdText append(text, " (missing documentation)")
         else MdLink prepend(onlinePage(website#0, website#1), text)
     )
 )
@@ -241,7 +247,7 @@ bookMarkup (KBD, DocumentTag) := (x, primary) -> (
 -- object, not a method, an optional input or an overview, or null. The raw
 -- documentation of an installed package keeps such a key as the symbol's name.
 aliasName := method(Dispatch => Thing)
-aliasName Thing := key -> toString key
+aliasName Thing := String => key -> toString key
 aliasName String := key -> if isGlobalSymbol key then key
 aliasName Sequence :=
 aliasName Array :=
@@ -318,44 +324,44 @@ keyObject String := key -> if isGlobalSymbol key then value getGlobalSymbol key 
 -- A type's chain of ancestors, the type first, as the centered line below its
 -- title, in place of its class: Graph ← Digraph ← HashTable ← Thing, each linked
 -- to its page, spaced apart. Nothing for any other object; an object is one key.
-ancestorSeparator := new MarkdownInline from "&ensp;←&ensp;"
+ancestorSeparator := MdHTML "&ensp;←&ensp;"
 ancestorsLine := method(Dispatch => Thing)
-ancestorsLine Thing := x -> {}
-ancestorsLine Type := type -> {
-    MdParagraph MdHTML "<div align=\"center\">",
-    MdParagraph between(ancestorSeparator,
+ancestorsLine Thing := List => x -> {}
+ancestorsLine Type := List => type -> {
+    MdPara MdHTML "<div align=\"center\">",
+    MdPara between(ancestorSeparator,
         apply(ancestors type, ancestor -> MdDocLink {makeDocumentTag ancestor,
-            MdCode toString ancestor})),
-    MdParagraph MdHTML "</div>"
+            MdCodeSpan toString ancestor})),
+    MdPara MdHTML "</div>"
 }
 
 -- A heading naming a key's object, its name as code; an overview's title, or a
 -- package's name, as prose. An object is one key.
 isCodeTitle := method(Dispatch => Thing)
-isCodeTitle Thing := object -> true
+isCodeTitle Thing := Boolean => object -> true
 isCodeTitle String :=
-isCodeTitle Package := object -> false
+isCodeTitle Package := Boolean => object -> false
 objectHeading := (level, key, name) -> MdHeading(level, if isCodeTitle keyObject key then
-            MdCode name
+            MdCodeSpan name
         else name)
 
 -- The package an object belongs to; an overview, named by a string, belongs to none.
 objectPackage := method(Dispatch => Thing)
 objectPackage Thing := package
-objectPackage String := key -> null
+objectPackage String := Nothing => key -> null
 
 -- The detail naming the package a key's object belongs to, when that is not the
 -- package documenting it (a package name; Core is documented by Macaulay2Doc).
 packageFacts := (key, pkgname) -> (
     owner := objectPackage keyObject key;
     if owner === null or documentingPackage owner#"pkgname" ===
-        pkgname then {} else {("Package", {MdCode owner#"pkgname"})}
+        pkgname then {} else {("Package", {MdCodeSpan owner#"pkgname"})}
 )
 
 -- The details section: a list of facts, each a label and its value, the value a
 -- list of inline elements or of blocks.
 detailsSection := facts -> if #facts == 0 then {} else {MdHeading(2, "Details"),
-    MdList apply(facts, (label, value) -> prepend(MdStrong(label | ":"),
+    MdList apply(facts, (label, value) -> prepend(MdBold(label | ":"),
         prepend(" ", value)))}
 
 -- file:line of a source position.
@@ -365,7 +371,7 @@ sourceText := source -> concatenate(baseFilename source#0, ":", toString source#
 -- number: a method's page as a chapter of another page is one level deeper.
 shiftHeadings := method()
 shiftHeadings (Thing, ZZ) := (x, levels) -> x
-shiftHeadings (List, ZZ) := shiftHeadings (MdDocument, ZZ) := (blocks, levels) ->
+shiftHeadings (List, ZZ) := shiftHeadings (MdFile, ZZ) := (blocks, levels) ->
     apply(blocks, block -> shiftHeadings(block, levels))
 shiftHeadings (MdHeading, ZZ) := (heading, levels) -> MdHeading prepend(
     heading#0 + levels, drop(toList heading, 1)
@@ -413,19 +419,19 @@ bookNode := primary -> (
         if class' =!= null and #ancestry == 0 then {("Class", {markdown class'})} else {},
         packageFacts(primary.Key, primary.Package),
         if #aliases > 0 then {("Aliases", between(", ", apply(aliases, name ->
-                MdCode name)))} else {},
+                MdCodeSpan name)))} else {},
         apply(details, (title, entries) -> (title, {markdown entries}))
     );
     page := documentationPage primary;
-    (MdDocument join({objectHeading(1, primary.Key, first heading)},
+    (MdFile join({objectHeading(1, primary.Key, first heading)},
         ancestry,
-        if description == "" then {} else {noteCallout description},
+        if description == "" then {} else {MdCallout("note", description)},
         detailsSection facts,
         if #usage > 0 then {shiftHeadings(markdown UL usage, -1)} else {},
         {markdown rest},
         apply(citations, markdown)),
         join(apply(footer, markdown), if page === null then {} else {
-            MdParagraph {"Original documentation: ", MdLink {onlinePage(
+            MdPara {"Original documentation: ", MdLink {onlinePage(
                 page#0, page#1
             ), "Macaulay2 website"}, "."}
         }))
@@ -441,20 +447,20 @@ nodeFunctionName := primary -> format makeDocumentTag(if isMethodKey primary.Key
 aliasNote := (tag, primary) -> (
     functionName := format makeDocumentTag first tag.Key;
     if functionName === nodeFunctionName primary then {} else {"A method of ",
-        MdCode functionName, ", an alias of ", MdCode nodeFunctionName primary, "; "}
+        MdCodeSpan functionName, ", an alias of ", MdCodeSpan nodeFunctionName primary, "; "}
 )
 
 -- The chapter of a method on a page (package, page name), and the footer it adds
 -- to the page: its node, when that is shown as the chapter; otherwise its heading
 -- and where it is documented, if it is.
 methodChapter := (tag, page) -> (
-    heading := MdHeading(2, MdCode format tag);
+    heading := MdHeading(2, MdCodeSpan format tag);
     if documentationPage tag === null then (
         source := methodSource tag.Key;
-        return (MdDocument prepend(heading, shiftHeadings(detailsSection join(
+        return (MdFile prepend(heading, shiftHeadings(detailsSection join(
             {("Documentation", {"none"})},
             if source =!= null then {("Defined at", {
-                MdCode sourceText source
+                MdCodeSpan sourceText source
             })} else {}
         ), 1)), {})
     );
@@ -462,11 +468,11 @@ methodChapter := (tag, page) -> (
     if format primary === format tag and isChapterNode primary then (
         (node, footer) := bookNode primary;
         (shiftHeadings(node, 1), if #footer == 0 then {} else prepend(
-            MdParagraph MdStrong format tag, footer
+            MdPara MdBold format tag, footer
         ))
     ) else (
         note := aliasNote(tag, primary);
-        (MdDocument {heading, MdParagraph join(
+        (MdFile {heading, MdPara join(
             if #note == 0 then {"Documented "} else append(note, "documented "),
             if take(bookLocation primary, 2) === page then {
                 "above."
@@ -478,7 +484,7 @@ methodChapter := (tag, page) -> (
 
 -- Where a key is defined, when that is known: a symbol's definition.
 keySource := method(Dispatch => Thing)
-keySource Thing := key -> null
+keySource Thing := Nothing => key -> null
 keySource Symbol := locate
 
 -- The top of a page made for an exported symbol without documentation: the
@@ -486,15 +492,15 @@ keySource Symbol := locate
 missingIntroduction := tag -> (
     source := keySource tag.Key;
     ancestry := ancestorsLine keyObject tag.Key;
-    (MdDocument join({objectHeading(1, tag.Key, format tag)}, ancestry,
+    (MdFile join({objectHeading(1, tag.Key, format tag)}, ancestry,
         detailsSection join(
             if #ancestry == 0 then {("Class", {
-                MdCode toString class keyObject tag.Key
+                MdCodeSpan toString class keyObject tag.Key
             })} else {},
             packageFacts(tag.Key, documentingPackage tag.Package),
             {("Documentation", {"none"})},
             if source =!= null then {("Defined at", {
-                MdCode sourceText source
+                MdCodeSpan sourceText source
             })} else {}
         )), {})
 )
@@ -504,24 +510,24 @@ missingIntroduction := tag -> (
 functionPageIntroduction := (functionTag, pkgname) -> (
     title := format functionTag;
     origin := documentationPage functionTag;
-    (MdDocument join({objectHeading(1, functionTag.Key, title)}, detailsSection join(
-        {("Class", {MdCode toString class keyObject functionTag.Key})},
+    (MdFile join({objectHeading(1, functionTag.Key, title)}, detailsSection join(
+        {("Class", {MdCodeSpan toString class keyObject functionTag.Key})},
         packageFacts(functionTag.Key, pkgname),
         {("Documentation", if origin === null then {"none"} else {MdDocLink {
             functionTag, title
         }, " in ", origin#0})}
     ),
-        {MdParagraph {pkgname, " installs the methods below."}}), {})
+        {MdPara {pkgname, " installs the methods below."}}), {})
 )
 
 -- The section of the table of contents listing a page of an exported object, as
 -- the exports of a package's top page group them; null for an overview. A key is
 -- one key.
 exportSection := method(Dispatch => Thing)
-exportSection Thing := key -> "Other things"
-exportSection Type := key -> "Types"
+exportSection Thing := String => key -> "Other things"
+exportSection Type := String => key -> "Types"
 exportSection Function :=
-exportSection Command := key -> "Functions and commands"
+exportSection Command := String => key -> "Functions and commands"
 -- a symbol by its value; a symbol without a value is listed as itself
 exportSection Symbol := key -> if value key ===
     key then "Symbols" else exportSection value key
@@ -537,19 +543,19 @@ bookSections = {"Types", "Functions and commands", "Methods", "Symbols", "Other 
 -- linking to the package's main page: an entry of the table of contents links to
 -- a page, and each page appears in it once.
 sectionPageName := section -> replace(" ", "-", toLower section)
-sectionDocument := (pkgname, section, entries) -> MdDocument {
+sectionDocument := (pkgname, section, entries) -> MdFile {
     MdHeading(1, section),
-    MdParagraph {"Part of the exports of ", MdLink {"index.md", pkgname}, "."},
+    MdPara {"Part of the exports of ", MdLink {"index.md", pkgname}, "."},
     MdList apply(entries, (name, title) -> {MdLink {name | ".md", title}})
 }
 
 -- The methods of an exported object; a method key is one key.
 exportedMethods := method(Dispatch => Thing)
-exportedMethods Thing := x -> {}
+exportedMethods Thing := List => x -> {}
 exportedMethods Type :=
 exportedMethods Function :=
 exportedMethods Keyword :=
-exportedMethods ScriptedFunctor := x -> toList methods x
+exportedMethods ScriptedFunctor := List => x -> toList methods x
 
 -- The packages whose code a package documents: itself, and Core for Macaulay2Doc.
 sourcePackages := pkg -> unique prepend(pkg, select(loadedPackages, source ->
@@ -557,11 +563,15 @@ sourcePackages := pkg -> unique prepend(pkg, select(loadedPackages, source ->
 
 -- The methods a package shows, as tags: the methods it documents, and the
 -- methods of the exported objects of its code it installs; a method listed once.
-packageMethods := pkg -> (
+packageMethodsFor := (pkg, selectedPages) -> (
     pkgname := documentingPackage pkg#"pkgname";
     documented := select(apply(packageRawDocumentation pkg, rawdoc -> rawdoc.DocumentTag),
         tag -> isMethodKey tag.Key);
     exported := flatten apply(sourcePackages pkg, source -> values source.Dictionary);
+    if selectedPages =!= null then exported = select(exported, sym -> (
+        location := bookLocation makeDocumentTag sym;
+        location =!= null and member(location#1, selectedPages)
+    ));
     installed := select(apply(unique flatten apply(exported, sym ->
             exportedMethods value sym), makeDocumentTag),
         tag -> isMethodKey tag.Key and methodPackage tag === pkgname);
@@ -589,20 +599,26 @@ pageRecord := (title, section, top, chapters) -> new HashTable from {
 -- The pages of a package in the book layout, page name => page: a page for each
 -- node other than a method's, for each exported symbol without documentation,
 -- and for each function documented elsewhere, or nowhere, it shows methods of.
-packageBookPages = pkg -> (
+packageBookPages = pkg -> packageBookPagesFor(pkg, null)
+
+-- Restrict construction to requested pages when rendering a focused corpus.
+packageBookPagesFor = (pkg, selectedPages) -> (
     pkgname := documentingPackage pkg#"pkgname";
-    nodeTags := select(packageTags pkg, tag -> not isChapterNode tag);
+    selected := page -> selectedPages === null or member(page, selectedPages);
+    nodeTags := select(packageTags pkg, tag -> not isChapterNode tag and
+        selected (documentationPage tag)#1);
     nodePages := hashTable apply(nodeTags, tag -> (documentationPage tag)#1 => tag);
     -- symbols of the same name, from several dictionaries, share their page
     missingTags := select(flatten apply(sourcePackages pkg, packageSymbolTags), tag ->
-            isMissingDoc tag and not isUndocumented tag);
+            isMissingDoc tag and not isUndocumented tag and selected toFilename format tag);
     missingPages := hashTable(first, apply(missingTags, tag ->
             toFilename format tag => tag));
     if #nodePages + #missingPages != #(set keys nodePages + set keys missingPages) or
         #nodePages != #nodeTags then
         error("M2Book: page names collide in ", pkgname);
     chapters := partition(tag -> (methodPage tag)#1,
-        select(packageMethods pkg, tag -> (methodPage tag)#0 === pkgname));
+        select(packageMethodsFor(pkg, selectedPages), tag -> (methodPage tag)#0 === pkgname and
+            selected (methodPage tag)#1));
     chaptersOf := page -> if chapters#?page then
             chapters#page
         else {};
@@ -630,7 +646,9 @@ bookPageDocument = (pkgname, name, page) -> (
     (top, topFooter) := page.PageTop();
     chapters := apply(page.PageChapters, tag -> methodChapter(tag, (pkgname, name)));
     footers := join(topFooter, flatten apply(chapters, last));
-    MdDocument join({top},
+    key := if isGlobalSymbol page.PageTitle then getGlobalSymbol page.PageTitle;
+    metadata := if key === null then {} else {markdown new ObjectFacts from bookFactsFor key};
+    MdFile join({top}, metadata,
         if #chapters > 0 then
             prepend(MdHeading(2, "Installations"), apply(chapters, chapter ->
                     shiftHeadings(first chapter, 1)))
@@ -641,7 +659,7 @@ bookPageDocument = (pkgname, name, page) -> (
 )
 
 bookPage = method(Dispatch => Thing)
-bookPage Thing := MdDocument => key -> (
+bookPage Thing := MdFile => key -> (
     location := bookLocation makeDocumentTag key;
     if location === null then
         error("M2Book: no page shows ", toString key);
@@ -655,9 +673,9 @@ bookPage Thing := MdDocument => key -> (
 -- The pages of a package
 -----------------------------------------------------------------------------
 
--- The pages of packageBookPages; a node shown as a chapter is listed where its
--- page is.
-bookLayout := (pkg, tags) -> (
+-- The pages of packageBookPages, linking to other books in the directories
+-- bookDirectory gives; a node shown as a chapter is listed where its page is.
+bookLayout := bookDirectory -> (pkg, tags) -> (
     pkgname := pkg#"pkgname";
     pages := packageBookPages pkg;
     pageOf := tag -> (
@@ -692,23 +710,23 @@ bookLayout := (pkg, tags) -> (
                 not nodePages#?name), name -> (name, pages#name.PageTitle)),
         Sections => apply(sectionEntries, (section, entries) -> sectionPage section),
         SectionOf => page -> sectionPage pages#(page#0).PageSection,
-        ResolveLink => resolveBookLink
+        ResolveLink => resolveBookLink bookDirectory
     }
 )
 
--- A package's book in an edition, written below dir and made an mdBook source
--- titled by the edition; the package directory.
-writeBookEdition = (pkg, dir, opts, edition) -> writeBookFiles(
-    writePackageDirectory(pkg, dir, opts, bookLayout),
-    BookTitle => pkg#"pkgname" | " — " | edition
-)
+-- A package's book in an edition, written in bookDir with links to other books in
+-- the directories bookDirectory gives, and made an mdBook source titled by the
+-- edition; the book directory.
+writeBookEdition = (pkg, bookDir, opts, edition, bookDirectory) -> writePackageDirectory(pkg,
+    bookDir, opts ++ new OptionTable from {Book => true, BookTitle => pkg#"pkgname" | " — " | edition},
+    bookLayout bookDirectory)
 
 generateBookBase = method(Options => packageDirectoryOptions)
 generateBookBase (String, String) := String => opts -> (name, dir) -> generateBookBase(
     needsPackage name, dir, opts
 )
 generateBookBase (Package, String) := String => opts -> (pkg, dir) ->
-    writeBookEdition(pkg, dir, opts, "Generated")
+    writeBookEdition(pkg, directoryIn(dir, pkg#"pkgname"), opts, "Generated", siblingBook)
 
 -- The page of a book showing a tag: its package, and the HTML file of the page
 -- with the anchor of the tag's section, if it has one; null when no page shows it.

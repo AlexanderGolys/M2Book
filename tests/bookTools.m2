@@ -193,9 +193,9 @@ printf 'plain text' > "$2/book/check.html"
 -----------------------------------------------------------------------------
 
 testCase("loading keeps the book commands of MarkdownDocs", () -> withFixture(fixture -> (
-    result := runM2(fixture, ///assert(mdBook === MarkdownDocs$mdBook);
-assert(mdBookPage === MarkdownDocs$mdBookPage);
-assert(writeMdBook === MarkdownDocs$writeMdBook);///, "");
+    result := runM2(fixture, ///assert(mdDocs === MarkdownDocs$mdDocs);
+assert(mdDocsPage === MarkdownDocs$mdDocsPage);
+assert(writeMdDocs === MarkdownDocs$writeMdDocs);///, "");
     succeeds(result, "loading");
     expect(not match("is shadowed", result#"stdout" | result#"stderr"), "no shadowed command", result))))
 
@@ -243,35 +243,6 @@ testCase("existing tools are checked without a prompt", () -> withFixture(fixtur
     result := runM2(fixture, "assert(installBookTools() === true);", "");
     succeeds(result, "checking");
     expect(not match("Install the missing book tools now\\?", result#"stdout"), "no prompt", result))))
-
-testCase("viewing a book installs the tools, then serves and opens it", () -> withFixture(fixture -> (
-    fakeCargo fixture;
-    -- the renderer also serves, recording its arguments
-    setting(fixture, "RENDERER_FIXTURE") << ///#!/bin/bash
-if [[ "$1" == serve ]]; then
-    printf "%s\n" "$@" > "$SERVE_LOG"
-    sleep 5
-    exit 0
-fi
-mkdir -p "$2/book"
-printf '%s\n' '<span class="katex">math</span><pre class="treesitter">code</pre>' > "$2/book/check.html"
-printf '%s\n' "$2" >> "$BUILD_LOG"
-/// << close;
-    serveLog := fixture#"root" | "/serve.log";
-    browserLog := fixture#"root" | "/browser.log";
-    fixture#"environment"#"SERVE_LOG" = serveLog;
-    fixture#"environment"#"BROWSER_LOG" = browserLog;
-    fixture#"environment"#"WWWBROWSER" = executable(fixture, "browser", ///#!/bin/bash
-printf '%s\n' "$@" > "$BROWSER_LOG"
-///);
-    suffix := relativizeFilename(getenv "HOME" | "/", fixture#"root" | "/application") | "/";
-    result := runM2(fixture, "applicationDirectorySuffix = " | format suffix | ";\n" |
-        ///assert(viewBook "JSON" === "http://127.0.0.1:3000/index.html");///, "y\n");
-    succeeds(result, "viewing");
-    expect(match("serve", get serveLog), "the book served", result);
-    expect(match("http://127.0.0.1:3000/index.html", get browserLog), "the page opened", result);
-    expect(fileExists(fixture#"root" | "/application/M2Book/curated/JSON/book.toml"),
-        "the curated book written", result))))
 
 testCase("an installation failure is reported to M2", () -> withFixture(fixture -> (
     executable(fixture, "cargo", "#!/bin/bash\nexit 7\n");

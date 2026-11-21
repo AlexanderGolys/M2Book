@@ -50,8 +50,8 @@ codomainForMethod = (methodKey, entriesByName) -> (
     docEntries := entriesByName#(shortNameForRecordName(baseName)) ?? {};
     result := null;
     scan(docEntries, e -> (
-        if e#KeyFun == methodKey and e#?RawFun and instance(e#RawFun, String) then (
-            raw := e#RawFun;
+        if e#Key == methodKey and e#?Raw and instance(e#Raw, String) then (
+            raw := e#Raw;
             codomain := codomainFromDocRaw raw;
             if codomain =!= null and codomain =!= "" then
                 result = codomain;
@@ -83,11 +83,11 @@ methodRecord = (signature, packageKey, typicalValue, brief, description, example
         installationName, installationNormalized, packageKey,
         methodDomainFromSignature signature, typicalValue
     );
-    rec#BriefFun = brief;
-    rec#DescriptionFun = description;
-    rec#ExamplesFun = examples;
-    rec#SourceLocationFun = sourceLoc;
-    rec#SourceFun = sourceTextFor sourceLoc;
+    rec#Brief = brief;
+    rec#Description = description;
+    rec#Examples = examples;
+    rec#SourceLocation = sourceLoc;
+    rec#Source = sourceTextFor sourceLoc;
     new HashTable from rec
 )
 
@@ -96,7 +96,7 @@ methodHasOwnDocumentation = (signature, entriesByName) -> (
     methodKey := methodNormalizedName items;
     baseName := if #items > 0 then first items else "";
     any(docEntriesForName(entriesByName, baseName), entry -> (
-        key := toString entry#KeyFun;
+        key := toString entry#Key;
         key === methodKey or last separate("::", key) === methodKey
     ))
 )
@@ -177,12 +177,12 @@ optionEntry = (opt, db, funcName) -> (
     if instance(opt, Option) or instance(opt, Sequence) then (
         optName := toString first opt;
         hashTable {
-            KeyFun => referenceKey(optName),
-            DefaultFun => safeString last opt,
-            DefaultTypeFun => referenceKey class last opt,
-            ValueTypeFun => optionDocType(db, funcName, optName),
-            DescriptionFun => optionDocHeadline(db, funcName, optName) ?? "",
-            PossibleValuesFun => {}
+            Key => referenceKey(optName),
+            Default => safeString last opt,
+            DefaultType => referenceKey class last opt,
+            ValueType => optionDocType(db, funcName, optName),
+            Description => optionDocHeadline(db, funcName, optName) ?? "",
+            PossibleValues => {}
         }
     )
 )
@@ -219,8 +219,8 @@ installationOptionFields = (signature, db, funcName) -> (
     installed := try lookup signature;
     opts := if installed =!= null then try options installed;
     if instance(opts, OptionTable) then hashTable {
-        OptionPassingFun => "table",
-        OptionsFun => optionRecords(opts, db, funcName)
+        OptionPassing => "table",
+        Options => optionRecords(opts, db, funcName)
     } else hashTable {}
 )
 
@@ -241,20 +241,20 @@ methodOptionRecords = (value, db, funcName) -> (
 funcExtras = (name, value, sym, db, entriesByName) -> (
     h := helpForRecord(sym, name);
     rec := new MutableHashTable from {
-        KindFun => "methodFunction",
-        TypicalValueFieldFun => typicalValueRecord(value),
-        DomainDescriptionFun => domainDescriptionFromHelp h,
-        CodomainDescriptionFun => codomainDescriptionFromHelp h,
-        MethodsFun => {},
-        OptionsFun => {},
-        OptionPassingFun => methodOptionPassing value
+        Kind => "methodFunction",
+        TypicalValueField => typicalValueRecord(value),
+        DomainDescription => domainDescriptionFromHelp h,
+        CodomainDescription => codomainDescriptionFromHelp h,
+        Methods => {},
+        Options => {},
+        OptionPassing => methodOptionPassing value
     };
     methods := methodRecords(value, sym, db, entriesByName);
     if #methods > 0 then
-        rec#MethodsFun = methods;
+        rec#Methods = methods;
     options := methodOptionRecords(value, db, name);
     if #options > 0 then
-        rec#OptionsFun = options;
+        rec#Options = options;
     new HashTable from rec
 )
 
@@ -292,9 +292,9 @@ plainOptionPassing = value -> if instance(try options value, OptionTable) then "
 curatedPlainSignatures = hashTable {
     "Core$protect" => {
         hashTable {
-            DomainFun => {"Symbol"},
-            TypicalValueFun => "Symbol",
-            ExactFun => true
+            Domain => {"Symbol"},
+            TypicalValue => "Symbol",
+            Exact => true
         }
     }
 }
@@ -305,12 +305,12 @@ curatedPlainSignatureRecords = (name, sym) -> (
     specs := curatedPlainSignatures#key ?? {};
     apply(specs, spec -> (
         rec := new MutableHashTable from methodRecord(
-            prepend(name, spec#DomainFun),
+            prepend(name, spec#Domain),
             referenceKey packageName,
-            referenceKey(spec#TypicalValueFun),
+            referenceKey(spec#TypicalValue),
             "", "", {}, null
         );
-        rec#ExactFun = spec#ExactFun;
+        rec#Exact = spec#Exact;
         new HashTable from rec
     ))
 )
@@ -318,13 +318,13 @@ curatedPlainSignatureRecords = (name, sym) -> (
 plainFuncExtras = (name, value, sym, db, entriesByName) -> (
     h := helpForRecord(sym, name);
     rec := new MutableHashTable from {
-        KindFun => "function",
-        TypicalValueFieldFun => plainTypicalValue value,
-        DomainDescriptionFun => domainDescriptionFromHelp h,
-        CodomainDescriptionFun => codomainDescriptionFromHelp h,
-        MethodsFun => {},
-        OptionsFun => {},
-        OptionPassingFun => plainOptionPassing value
+        Kind => "function",
+        TypicalValueField => plainTypicalValue value,
+        DomainDescription => domainDescriptionFromHelp h,
+        CodomainDescription => codomainDescriptionFromHelp h,
+        Methods => {},
+        Options => {},
+        OptionPassing => plainOptionPassing value
     };
     -- A plain function is not method-overloadable, but `methods value` still
     -- reports its call signature(s) (static dispatch). One entry IS the function's
@@ -333,10 +333,10 @@ plainFuncExtras = (name, value, sym, db, entriesByName) -> (
     if #methods == 0 then
         methods = curatedPlainSignatureRecords(name, sym);
     if #methods > 0 then
-        rec#MethodsFun = methods;
+        rec#Methods = methods;
     options := plainOptionRecords(value, db, name);
     if #options > 0 then
-        rec#OptionsFun = options;
+        rec#Options = options;
     new HashTable from rec
 )
 

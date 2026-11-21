@@ -1,5 +1,5 @@
--- Overlay the reference pages on the facts they were rendered from, writing the
--- full reference corpus and the LSP index; described in M2Book/reference/index.m2.
+-- Combine runtime facts with book Markdown for hover documentation, writing
+-- the full reference corpus and the LSP index.
 --
 -- Usage:
 --   M2 --script scripts/assemble_jsonl.m2 [book/src] [m2-facts.jsonl] \

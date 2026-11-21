@@ -219,9 +219,38 @@ nodeTagFormatted := (primary, text) -> (
         first found
 )
 
+-- The prompt of an example's input, `i1 : `; nested sessions double the `i`.
+inputPrompt := ///\Ai+[0-9]+ : ///
+
+-- An example as help shows it, a console session, as one Macaulay2 block for
+-- each input, without its prompt, and below it a block of what M2 printed and
+-- answered, written as M2 wrote it: labels, and the raised rows of nets aligned
+-- to them, kept.
+--
+--     i1 : x = hashTable {a=>b, c=>d}       PRE CODE "x = hashTable {a=>b, c=>d}"
+--                                           PRE "o1 = HashTable{a => b}
+--     o1 = HashTable{a => b}                                    c => d
+--                    c => d
+--                                                o1 : HashTable"
+--     o1 : HashTable
+--
+-- An input continues on the lines indented to its prompt.
+consoleSession := session -> DIV flatten apply(separate(///\n+(?=i+[0-9]+ : )///, session),
+    entry -> (
+        rows := lines entry;
+        prompt := (regex(inputPrompt, first rows))#0#1;
+        indent := concatenate(prompt : " ");
+        inputRows := 1 + (position(drop(rows, 1), row -> not match("\\A" | indent, row)) ??
+            #rows - 1);
+        input := demark("\n", apply(take(rows, inputRows), row -> substring(prompt, row)));
+        answer := replace(///\A\n+|\s+\z///, "", demark("\n", drop(rows, inputRows)));
+        prepend(PRE CODE {input, "class" => "language-macaulay2"},
+            if answer == "" then {} else {PRE answer})))
+
 -- Help's hypertext of a node (a primary tag) for the book layout. A key listed as
--- "f(X) -- see node" is a link of its own, to its chapter or to its node, and on
--- the node's page a key of the node listed as code links to its chapter.
+-- "f(X) -- see node" is a link of its own, to its chapter or to its node, on the
+-- node's page a key of the node listed as code links to its chapter, and an
+-- example is shown as its console session.
 bookMarkup := method()
 bookMarkup (Thing, DocumentTag) := (x, primary) -> x
 bookMarkup (Hypertext, DocumentTag) := (x, primary) -> new class x from apply(
@@ -240,6 +269,11 @@ bookMarkup (KBD, DocumentTag) := (x, primary) -> (
     key := nodeTagFormatted(primary, plainText x);
     if key =!= null and isMethodKey key.Key then
         TO {key}
+    else x
+)
+bookMarkup (PRE, DocumentTag) := (x, primary) -> (
+    if match(inputPrompt, plainText x) then
+        consoleSession plainText x
     else x
 )
 
@@ -378,9 +412,9 @@ shiftHeadings (MdHeading, ZZ) := (heading, levels) -> MdHeading prepend(
 )
 
 -- A node's page in the book layout, and apart from it the footer the page shows
--- at its bottom. Under its title and headline the details: the class of the
--- object, its aliases, inputs and outputs; "For the programmer" and "Ways to use"
--- are left out, and the citation is moved to the end.
+-- at its bottom. Under its title, "`f` -- headline" as help writes it, the
+-- details: the class of the object, its aliases, inputs and outputs; "For the
+-- programmer" and "Ways to use" are left out, and the citation is moved to the end.
 bookNode := primary -> (
     body := bookMarkup(help primary, primary);
     children := hypertextContents body;
@@ -423,9 +457,9 @@ bookNode := primary -> (
         apply(details, (title, entries) -> (title, {markdown entries}))
     );
     page := documentationPage primary;
-    (MdFile join({objectHeading(1, primary.Key, first heading)},
+    title := toList objectHeading(1, primary.Key, first heading);
+    (MdFile join({MdHeading join(title, if description == "" then {} else {" -- " | description})},
         ancestry,
-        if description == "" then {} else {MdCallout("note", description)},
         detailsSection facts,
         if #usage > 0 then {shiftHeadings(markdown UL usage, -1)} else {},
         {markdown rest},

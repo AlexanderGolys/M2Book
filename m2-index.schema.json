@@ -195,6 +195,13 @@
               "type": "null"
             }
           ]
+        },
+        "tags": {
+          "description": "Markers on the object: \"undocumented\" when no documentation node covers it, \"runtime value\" when its value is set while the session runs.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
         }
       }
     },
@@ -318,6 +325,21 @@
           "items": {
             "type": "string"
           }
+        },
+        "description": {
+          "description": "What the function's documentation says of the option, after its default in the \"Optional inputs\" entry; links are written $<target>, code in backticks. Empty when undocumented.",
+          "type": "string"
+        },
+        "documented_in": {
+          "description": "The documentation key of the node documenting the option, when its \"Optional inputs\" entry links one other than the function's own: \"Gröbner basis algorithms\" for gb's Algorithm; null otherwise.",
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       }
     },

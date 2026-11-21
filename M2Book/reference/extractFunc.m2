@@ -136,7 +136,7 @@ methodRecords = (methodSource, sym, db, entriesByName) -> (
                         {},
                     methodSourceLocation sig
                 ),
-                installationOptionFields(sig, db, toString sym),
+                installationOptionFields(sig, fnH),
                 last
             )
         ))
@@ -157,31 +157,57 @@ typicalValueRecord = value -> (
         referenceKey(optionTable#TypicalValue)
 )
 
--- An option record. The default comes from the runtime option table; the
--- description is the headline of the option's own doc page (parsed from the raw
--- doc block), which the rendered function help does not surface.
--- The type the function's documentation gives an option, from its "Optional
--- inputs" entry `Name => a TYPE`, which links the type's page. Documented types
--- can be narrower than what the function accepts (its default may not be an
--- instance), so `defaultType` records the default's own class beside it.
-optionDocType = (db, funcName, optName) -> (
-    if db =!= null and db#?funcName then (
-        tag := regexCap1(
-            "TT\\{\"" | optName | "\"\\},TT\\{\" => \"\\},SPAN\\{\"an? \",TO2?\\{new DocumentTag from \\{\"([^\"]+)\"",
-            db#funcName);
-        if tag =!= null then normalizeName last separate("::", tag)
-    )
+-- The entries of help's "Optional inputs" synopsis section of a function, each
+-- the parts of its line:
+--
+--     {TO2{"Gröbner basis algorithms", "Algorithm"}, TT " => ",
+--      SPAN{"a ", TO2{Symbol, "symbol"}}, ", ", SPAN{"default value ", …}, ", ",
+--      "possible values: ", …}
+--
+-- The name links the node documenting the option when that is not the
+-- function's own; the type is `TT "..."` when undocumented; the rest after the
+-- default describes the option.
+optionalInputs = h -> (
+    ul := if h =!= null then synopsisUL h;
+    section := if ul =!= null then select(toList ul, li -> #li > 0 and
+        instance(li#0, TO2) and li#0#1 === "Optional inputs") else {};
+    nested := if #section > 0 then select(toList first section, c -> instance(c, UL)) else {};
+    if #nested == 0 then {} else apply(toList first nested, li -> toList first toList li)
 )
 
-optionEntry = (opt, db, funcName) -> (
+-- The name an option's line documents: a link's label, or the code it shows.
+optionLineName = part -> if instance(part, TO2) then part#1 else codeNodeText part
+
+-- The documentation help gives an option of a function: the type it documents,
+-- its description, and the node documenting it when not the function's own;
+-- each null when help says nothing. Documented types can be narrower than what
+-- the function accepts (its default may not be an instance), so `defaultType`
+-- records the default's own class beside them.
+optionDocumentation = (h, optName) -> (
+    line := select(optionalInputs h, parts -> #parts > 5 and
+        optionLineName first parts === optName and codeNodeText parts#1 === " => ");
+    if #line == 0 then return (null, null, null);
+    parts := first line;
+    typeLinks := select(toList parts#2, part -> instance(part, TO) or instance(part, TO2));
+    description := stripWs concatenate apply(drop(parts, 6), docToText);
+    (if #typeLinks > 0 then normalizeName linkTarget (first typeLinks)#0,
+        if description != "" then description,
+        if instance(first parts, TO2) then linkTarget (first parts)#0)
+)
+
+-- An option record: its default from the runtime option table, its
+-- documentation from the function's help `h`.
+optionEntry = (opt, h) -> (
     if instance(opt, Option) or instance(opt, Sequence) then (
         optName := toString first opt;
+        (valueType, description, documentedIn) := optionDocumentation(h, optName);
         hashTable {
             Key => referenceKey(optName),
             Default => safeString last opt,
             DefaultType => referenceKey class last opt,
-            ValueType => optionDocType(db, funcName, optName),
-            Description => optionDocHeadline(db, funcName, optName) ?? "",
+            ValueType => valueType,
+            Description => description ?? "",
+            DocumentedIn => documentedIn,
             PossibleValues => {}
         }
     )
@@ -189,11 +215,11 @@ optionEntry = (opt, db, funcName) -> (
 
 -- An option table holds `key => default` pairs, an option list `Option`s.
 -- Keys may mix symbols and strings, which do not compare, so order by name.
-optionRecords = (opts, db, funcName) -> (
+optionRecords = (opts, h) -> (
     entries := if instance(opts, OptionTable) then last \ sort apply(pairs opts, opt -> (toString first opt, opt))
         else if instance(opts, BasicList) then toList opts
         else {};
-    select(apply(entries, opt -> optionEntry(opt, db, funcName)), e -> e =!= null)
+    select(apply(entries, opt -> optionEntry(opt, h)), e -> e =!= null)
 )
 
 -- How a method function takes options, which decides the names a call may
@@ -215,19 +241,19 @@ methodOptionPassing = value -> (
 -- The option table of the function installed for `signature`: a function
 -- built as `{...} >> o -> ...` accepts exactly its keys, which is how the
 -- installations of a forwarding method declare their options.
-installationOptionFields = (signature, db, funcName) -> (
+installationOptionFields = (signature, h) -> (
     installed := try lookup signature;
     opts := if installed =!= null then try options installed;
     if instance(opts, OptionTable) then hashTable {
         OptionPassing => "table",
-        Options => optionRecords(opts, db, funcName)
+        Options => optionRecords(opts, h)
     } else hashTable {}
 )
 
-methodOptionRecords = (value, db, funcName) -> (
+methodOptionRecords = (value, h) -> (
     optionTable := try methodOptions value;
     opts := if optionTable =!= null and optionTable#?Options then optionTable#Options;
-    optionRecords(opts, db, funcName)
+    optionRecords(opts, h)
 )
 
 -- ---------------------------------------------------------------------------
@@ -252,7 +278,7 @@ funcExtras = (name, value, sym, db, entriesByName) -> (
     methods := methodRecords(value, sym, db, entriesByName);
     if #methods > 0 then
         rec#Methods = methods;
-    options := methodOptionRecords(value, db, name);
+    options := methodOptionRecords(value, h);
     if #options > 0 then
         rec#Options = options;
     new HashTable from rec
@@ -278,7 +304,7 @@ plainTypicalValue = value -> (
         referenceKey typicalValues#value
 )
 
-plainOptionRecords = (value, db, funcName) -> optionRecords(try options value, db, funcName)
+plainOptionRecords = (value, h) -> optionRecords(try options value, h)
 
 -- A function built as `{...} >> o -> ...` accepts exactly its option keys;
 -- null for every other function, whose options are not recorded.
@@ -334,7 +360,7 @@ plainFuncExtras = (name, value, sym, db, entriesByName) -> (
         methods = curatedPlainSignatureRecords(name, sym);
     if #methods > 0 then
         rec#Methods = methods;
-    options := plainOptionRecords(value, db, name);
+    options := plainOptionRecords(value, h);
     if #options > 0 then
         rec#Options = options;
     new HashTable from rec

@@ -23,10 +23,10 @@ buildTypeHierarchy = (names, runtimeDict) -> (
             if val =!= valueFailed and instance(val, Type) then (
                 p := try toString parent val;
                 a := try stringList ancestors val else {};
-                i := try stringList instances val else {};
                 parentOf#name = p;
                 ancestorsOf#name = a;
-                instancesOf#name = i;
+                -- `instances` is a table from the global symbols naming instances
+                instancesOf#name = stringList keys instances val;
                 if p =!= null then childrenOf#p = append(childrenOf#p ?? {}, name);
             );
         )

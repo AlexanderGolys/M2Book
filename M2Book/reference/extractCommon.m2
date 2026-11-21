@@ -29,7 +29,7 @@ schemaFields = {
     Exact, CodomainDescription, Options, OptionPassing, ValueString, OptionKeyFor,
     Size, TypicalValueField, Methods, Form, Arity, Side,
     Flexible, Token, Forms, Attributes, Assignment, Operator, Key,
-    Default, DefaultType, ValueType, PossibleValues, Raw, Filename, StartRow,
+    Default, DefaultType, ValueType, PossibleValues, DocumentedIn, Raw, Filename, StartRow,
     StartCol, StopRow, StopCol, Linenum, Path, Parent,
     Ancestors, Subtypes, Instances, Constructors, CommonOperations,
     Title, Version, Authors, Exports, Functions, Operators,
@@ -856,14 +856,6 @@ docSourceForName = (db, name) -> (
         Linenum => if linenumStr =!= null then value linenumStr,
         Path => resolveDocSourcePath filename
     }
-)
-
--- Headline of an option's own doc page, used as its description. M2 keys these
--- as `<function>(...,<Option>=>...)`, e.g. `kernel(...,SubringLimit=>...)`.
-optionDocHeadline = (db, funcName, optName) -> (
-    key := funcName | "(...," | optName | "=>...)";
-    if db#?key then
-        regexCap1(///Headline[[:space:]]*=>[[:space:]]*"([^"]+)"///, db#key)
 )
 
 -- ---------------------------------------------------------------------------

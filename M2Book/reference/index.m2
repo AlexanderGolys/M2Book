@@ -3,7 +3,7 @@
 hoverMarkdownFor = get
 
 topKeep = set {
-    "kind", "name", "normalized_name", "package", "class", "aliases", "extra_keys",
+    "kind", "name", "normalized_name", "package", "class", "aliases", "extra_keys", "tags",
     "protected", "mutable", "source_location", "source",
     "typical_value", "methods", "options", "option_passing", "operator",
     "parent", "ancestors", "subtypes", "instances"}
@@ -11,8 +11,10 @@ topKeep = set {
 -- flexible, which now live in the top-level `operator` field).
 methodKeep = set {"domain", "typicalValue", "exact", "returnInherited", "options", "option_passing",
     "source_location", "source"}
--- Options drop their human `description`; only the typecheck-relevant shape stays.
-optionKeep = set {"key", "default", "defaultType", "valueType", "possibleValues"}
+-- Options keep their shape, their `description` from the function's help, and
+-- the node `documented_in` when another node documents them.
+optionKeep = set {"key", "default", "defaultType", "valueType", "possibleValues", "description",
+    "documented_in"}
 projectOption = o -> if instance(o, HashTable) then new HashTable from select(pairs o, p -> optionKeep#?(p#0)) else o
 projectOptions = os -> if instance(os, BasicList) then apply(toList os, projectOption) else os
 projectMethod = m -> if instance(m, HashTable) then (

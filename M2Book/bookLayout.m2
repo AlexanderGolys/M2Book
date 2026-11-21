@@ -674,19 +674,23 @@ packageBookPagesFor = (pkg, selectedPages) -> (
 )
 
 -- A page of the book layout, named in a package, as a document: its top, the
--- chapter "Installations" holding a section for each of its methods, then below
+-- chapter "Installations" holding a section for each of its methods with the
+-- facts of its installation, the runtime facts of the page's object, then below
 -- a rule the footers of its top and of its methods.
 bookPageDocument = (pkgname, name, page) -> (
     (top, topFooter) := page.PageTop();
     chapters := apply(page.PageChapters, tag -> methodChapter(tag, (pkgname, name)));
     footers := join(topFooter, flatten apply(chapters, last));
     key := if isGlobalSymbol page.PageTitle then getGlobalSymbol page.PageTitle;
-    metadata := if key === null then {} else {markdown new ObjectFacts from bookFactsFor key};
-    MdFile join({top}, metadata,
-        if #chapters > 0 then
-            prepend(MdHeading(2, "Installations"), apply(chapters, chapter ->
-                    shiftHeadings(first chapter, 1)))
+    facts := if key =!= null then new ObjectFacts from bookFactsFor key;
+    named := apply(page.PageChapters, chapters, (tag, chapter) -> (format tag, first chapter));
+    shown := if facts === null then last \ named else factChapters(named, facts, 2);
+    MdFile join({top},
+        if #shown > 0 then
+            prepend(MdHeading(2, "Installations"), apply(shown, chapter ->
+                    shiftHeadings(chapter, 1)))
         else {},
+        if facts === null then {} else {programmerSection facts},
         if #footers > 0 then
             prepend(MdRule(), footers)
         else {})

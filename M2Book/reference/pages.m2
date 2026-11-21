@@ -11,60 +11,119 @@ bookFactsFor = key -> (
     else objectFacts key
 )
 
-sourceFact = record -> (
+-- A record's field, read as a fact: its value, or null when absent.
+recordField = name -> record -> get'(record, name)
+
+-- Where a record is defined, file:row, or null when unknown.
+definedAt = record -> (
     location := get'(record, "source_location");
-    if location === null then {} else {{MdBold "Defined at:", " ",
-        MdCodeSpan(location#"filename" | ":" | toString location#"start_row")}}
+    if location =!= null then location#"filename" | ":" | toString location#"start_row"
 )
 
+-- The facts a record has among some, each a label and how to read its value,
+-- as list items in the order given: the label plain, the value as code, so the
+-- value carries the emphasis, "returns `GroebnerBasis`".
+factItems = (record, facts) -> select(apply(facts, (label, read) -> (
+    value := read record;
+    if value =!= null then {label | " ", MdCodeSpan toString value})), item -> item =!= null)
+
+-- A nested fact value: a table as its entries by key, a list as items, else code.
 metadataValue = value -> (
     if instance(value, HashTable) then MdList apply(sort keys value, key -> {
-        MdBold(key | ":"), " ", metadataValue value#key})
+        toString key | ": ", metadataValue value#key})
     else if instance(value, BasicList) then MdList apply(toList value, item -> {metadataValue item})
     else MdCodeSpan toString value
 )
 
--- Runtime knowledge complements the editable explanations on a book page.
-markdown ObjectFacts := MdFile => record -> (
-    fields := {
-        ("package", "Package"), ("class", "Class"), ("parent", "Parent"),
-        ("typical_value", "Result type"), ("protected", "Protected"),
-        ("mutable", "Mutable"), ("option_passing", "Options accepted"),
-        ("size", "Size"), ("value_string", "Value")};
-    items := apply(select(fields, field -> get'(record, field#0) =!= null),
-        field -> {MdBold(field#1 | ":"), " ", toString record#(field#0)});
-    options := get'(record, "options");
-    optionBlocks := if options === null or #options == 0 then {} else {
-        MdHeading(3, "Options"), MdList apply(options, option -> {
-            MdCodeSpan option#"key", " — default: ", MdCodeSpan toString option#"default",
-            if get'(option, "valueType") === null then "" else
-                " (type: " | toString option#"valueType" | ")"})};
-    related := flatten apply({("ancestors", "Ancestors"), ("subtypes", "Subtypes"),
-        ("instances", "Instances"), ("constructors", "Constructors"),
-        ("common_operations", "Common operations"), ("option_key_for", "Option key for"),
-        ("aliases", "Aliases")},
-        (field, title) -> if get'(record, field) === null or #record#field == 0 then {}
-        else {MdHeading(3, title), MdList apply(record#field, name -> {MdCodeSpan name})});
-    operator := get'(record, "operator");
-    operatorBlocks := if operator === null then {} else {
-        MdHeading(3, "Operator"), metadataValue operator};
-    source := get'(record, "source");
-    MdFile join({MdHeading(2, "Runtime facts"), MdList join(items, sourceFact record)}, optionBlocks, related, operatorBlocks,
-        if source === null then {} else {
-            MdHeading(3, "Source"), MdCodeBlock("m2", source)},
-        flatten apply(get'(record, "methods") ?? {}, installation -> {
-            MdHeading(3, MdCodeSpan installation#"name"),
-            MdList join(sourceFact installation, select({
-                {MdBold "Domain:", " ", MdCodeSpan demark(", ", installation#"domain")},
-                if get'(installation, "typicalValue") =!= null then
-                    {MdBold "Returns:", " ", MdCodeSpan installation#"typicalValue"}
-                else null}, item -> item =!= null)),
-            if get'(installation, "options") === null or #installation#"options" == 0 then MdFile {}
-            else MdFile {MdHeading(4, "Options"), metadataValue installation#"options"},
-            if get'(installation, "source") === null then MdFile {} else
-                MdFile {MdHeading(4, "Source"), MdCodeBlock("m2", installation#"source")}
-        }))
+-- An option as `Key => default`, its facts, and its description from the
+-- function's help: "`DegreeLimit => {}`: takes `List`, default of class `List`
+-- -- stop after the Gröbner basis in this degree has been computed".
+optionItem = option -> (
+    allowed := get'(option, "possibleValues") ?? {};
+    facts := factItems(option, {("takes", recordField "valueType"),
+        ("default of class", recordField "defaultType"),
+        ("one of", o -> if #allowed > 0 then demark(", ", apply(allowed, toString))),
+        ("documented in", recordField "documented_in")});
+    description := get'(option, "description") ?? "";
+    join({MdCodeSpan(toString option#"key" | " => " | toString option#"default")},
+        if #facts > 0 then prepend(": ", flatten between({", "}, facts)) else {},
+        if description != "" then prepend(" -- ", recordProse description) else {})
 )
+
+-- Prose of a record as inline Markdown: its `$<target>` links and its
+-- backticked code as code, "use `$<getChangeMatrix>`" as "use `getChangeMatrix`".
+recordProse = text -> (
+    pieces := separate("`", replace(///\$<([^>]*)>///, "`$1`", text));
+    apply(#pieces, i -> if odd i then MdCodeSpan pieces#i else pieces#i)
+)
+
+-- The facts of an object, in the order a reader asks for them.
+objectFactFields = {("class", recordField "class"), ("parent", recordField "parent"),
+    ("returns", recordField "typical_value"), ("package", recordField "package"),
+    ("options accepted", recordField "option_passing"), ("value", recordField "value_string"),
+    ("size", recordField "size"), ("defined at", definedAt),
+    ("protected", recordField "protected"), ("mutable", recordField "mutable")}
+
+-- The objects related to an object, each a label and the field listing them.
+relatedFields = {("ancestors", "ancestors"), ("subtypes", "subtypes"),
+    ("instances", "instances"), ("constructors", "constructors"),
+    ("common operations", "common_operations"), ("option key for", "option_key_for"),
+    ("document tags", "extra_keys"), ("tags", "tags"), ("aliases", "aliases")}
+
+-- The facts of a method installation, in the order a reader asks for them.
+installationFactFields = {("returns", recordField "typicalValue"),
+    ("return type exact", recordField "exact"),
+    ("domain", installation -> demark(", ", installation#"domain")),
+    ("options accepted", recordField "option_passing"), ("defined at", definedAt)}
+
+-- The runtime facts of an object, the end of its page under help's own title
+-- for them: its facts, options, related objects, operator and source.
+programmerSection = record -> (
+    options := get'(record, "options") ?? {};
+    operator := get'(record, "operator");
+    source := get'(record, "source");
+    MdFile join({MdHeading(2, "For the programmer"), MdList factItems(record, objectFactFields)},
+        if #options == 0 then {} else {MdHeading(3, "Options"), MdList apply(options, optionItem)},
+        flatten apply(relatedFields, (label, name) -> (
+            related := get'(record, name) ?? {};
+            if #related == 0 then {} else {MdPara join({label | ": "},
+                between(", ", apply(related, name -> MdCodeSpan name)))})),
+        if operator === null then {} else {MdHeading(3, "Operator"), metadataValue operator},
+        if source === null then {} else {MdHeading(3, "Source"), MdCodeBlock("m2", source)})
+)
+
+-- A method's chapter (its heading, then its documentation) with the facts of
+-- its installation: its facts under the heading, its options and source, under
+-- headings one level deeper than the chapter's, at its end.
+withInstallationFacts = (chapter, installation) -> (
+    level := (first chapter)#0 + 1;
+    options := get'(installation, "options") ?? {};
+    source := get'(installation, "source");
+    MdFile join({first chapter, MdList factItems(installation, installationFactFields)},
+        drop(toList chapter, 1),
+        if #options == 0 then {} else {MdHeading(level, "Options"), metadataValue options},
+        if source === null then {} else {MdHeading(level, "Source"), MdCodeBlock("m2", source)})
+)
+
+-- The chapters of a page, method name => chapter, joined with the facts of the
+-- page's object: each chapter with its installation's facts, then a chapter of
+-- facts alone for each installation no chapter shows, at a chapter's level.
+factChapters = (named, facts, level) -> (
+    installations := get'(facts, "methods") ?? {};
+    byName := hashTable apply(installations, installation -> installation#"name" => installation);
+    shown := set apply(named, first);
+    join(apply(named, (name, chapter) -> if byName#?name then
+            withInstallationFacts(chapter, byName#name)
+        else chapter),
+        apply(select(installations, installation -> not shown#?(installation#"name")),
+            installation -> withInstallationFacts(MdFile {MdHeading(level,
+                MdCodeSpan installation#"name")}, installation)))
+)
+
+-- The runtime facts of an object as a Markdown document: its facts, options,
+-- related objects and source, then each method installation with its own.
+markdown ObjectFacts := MdFile => record -> MdFile prepend(programmerSection record,
+    factChapters({}, record, 3))
 
 writeReferencePages = (factsPath, outputDir) -> (
     scan(keys bookFacts, key -> remove(bookFacts, key));

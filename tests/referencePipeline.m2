@@ -116,7 +116,7 @@ testCase("options survive the pipeline", () -> (
     compiled := recordsByName drop(assembleIndex(dir, facts), 1);
     end := compiled#"End";
     expect(end#"option_passing" == "table", "option passing in the index", null);
-    expect(containsText(end#"markdown", "**Options accepted:**"), "option passing on the page", null);
+    expect(containsText(end#"markdown", "options accepted `table`"), "option passing on the page", null);
     degreeLimit = optionNamed(end#"options", "DegreeLimit");
     expect(degreeLimit#"valueType" == "$Core$ZZ", "the documented type as a reference", null);
     expect(degreeLimit#"defaultType" == "$Core$Nothing", "the default class as a reference", null);
@@ -182,12 +182,12 @@ testCase("mutability and signatures survive the pipeline", () -> (
         expect(#after == #before, name | " keeping its methods", null);
         scan(#before, i -> scan({"source_location", "source"}, field ->
             expect(after#i#field === before#i#field, name | " keeping the " | field | " of its methods", null)))));
-    scan({("ZZ", "**Mutable:** false"), ("Type", "**Mutable:** false"),
-            ("allowableThreads", "**Mutable:** true"), ("pi", "**Mutable:** false"),
-            ("path", "**Protected:** false"), ("degree", "**Defined at:**"),
+    scan({("ZZ", "mutable `false`"), ("Type", "mutable `false`"),
+            ("allowableThreads", "mutable `true`"), ("pi", "mutable `false`"),
+            ("path", "protected `false`"), ("degree", "defined at `"),
             ("degree", "#### Source"), ("degree", methodSources#0#"source")},
         (name, text) -> expect(containsText(result#name#"markdown", text), name | " showing " | text, null));
-    expect(not containsText(result#"path"#"markdown", "**Mutable:**"), "an unknown fact not shown", null);
+    expect(not containsText(result#"path"#"markdown", "mutable `"), "an unknown fact not shown", null);
     scan(readRecords(dir | "/reference.jsonl"), record -> scan(record#"methods" ?? {}, installation ->
         expect(not containsText(installation#"description" ?? "", "#### Source"),
             "no source heading in a method description", null)));

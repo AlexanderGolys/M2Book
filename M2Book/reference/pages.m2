@@ -125,40 +125,42 @@ factChapters = (named, facts, level) -> (
 markdown ObjectFacts := MdFile => record -> MdFile prepend(programmerSection record,
     factChapters({}, record, 3))
 
+-- The object a record describes: the package a package record names, else
+-- the symbol its package binds to its name, loading that package.
+recordKey = record -> (
+    owner := refName record#"package";
+    pkg := needsPackage owner;
+    if record#"kind" === "package" then owner
+    else if pkg.Dictionary#?(record#"name") then pkg.Dictionary#(record#"name")
+    else factsSymbol record#"name"
+)
+
+-- The reference pages of the records of a facts file, written in a directory
+-- by package and kind, each the book page showing its object or its curated
+-- replacement, with a SUMMARY.md listing them; the number of pages. Pages are
+-- written a book at a time: its layout is built once, for the pages records
+-- show, and dropped once they are written.
 writeReferencePages = (factsPath, outputDir) -> (
     scan(keys bookFacts, key -> remove(bookFacts, key));
     records := apply(select(lines get factsPath, line -> #line > 0), fromJSON);
     scan(records, record -> bookFacts#(refName record#"package", record#"name") = record);
-    summary := {};
-    layouts := new MutableHashTable;
-    scan(records, record -> (
-        owner := refName record#"package";
-        pkg := needsPackage owner;
-        key := if record#"kind" === "package" then owner
-            else if pkg.Dictionary#?(record#"name") then pkg.Dictionary#(record#"name")
-            else factsSymbol record#"name";
-        location := bookLocation makeDocumentTag key;
-        if location === null then return;
-        dir := outputDir | "/" | owner | "/" | record#"kind";
-        if not isDirectory dir then makeDirectory dir;
-        filename := dir | "/" | record#"normalized_name" | ".md";
-        override := curatedSources | location#0 | "/" | location#1 | ".md";
-        if not layouts#?(location#0) then (
-            requested := select(apply(records, candidate -> (
-                candidateKey := if candidate#"kind" === "package" then refName candidate#"package"
-                    else factsSymbol candidate#"name";
-                bookLocation makeDocumentTag candidateKey
-            )), entry -> entry =!= null and entry#0 === location#0);
-            layouts#(location#0) = packageBookPagesFor(needsPackage location#0,
-                unique apply(requested, entry -> entry#1))
-        );
-        filename << (if fileExists override then get override else
-            render(bookPageDocument(location#0, location#1,
-                layouts#(location#0)#(location#1)), ResolveLink => link ->
-                (resolveBookLink siblingBook)(link, {}, "markdown", location#0))) << close;
-        summary = append(summary, {MdLink {owner | "/" | record#"kind" | "/" |
-            record#"normalized_name" | ".md", record#"name"}})
-    ));
+    books := partition(entry -> entry#1#0, select(apply(records, record ->
+        (record, bookLocation makeDocumentTag recordKey record)), entry -> entry#1 =!= null));
+    summary := flatten apply(sort keys books, book -> (
+        layout := packageBookPagesFor(needsPackage book,
+            unique apply(books#book, entry -> entry#1#1));
+        apply(books#book, (record, location) -> (
+            owner := refName record#"package";
+            dir := outputDir | "/" | owner | "/" | record#"kind";
+            if not isDirectory dir then makeDirectory dir;
+            filename := dir | "/" | record#"normalized_name" | ".md";
+            override := curatedSources | book | "/" | location#1 | ".md";
+            filename << (if fileExists override then get override else
+                render(bookPageDocument(book, location#1, layout#(location#1)),
+                    ResolveLink => link ->
+                        (resolveBookLink siblingBook)(link, {}, "markdown", book))) << close;
+            {MdLink {owner | "/" | record#"kind" | "/" | record#"normalized_name" | ".md",
+                record#"name"}}))));
     outputDir | "/SUMMARY.md" << render MdFile {
         MdHeading(1, "Macaulay2 Reference"), MdList summary} << close;
     scan(keys bookFacts, key -> remove(bookFacts, key));

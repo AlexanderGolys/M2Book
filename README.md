@@ -143,15 +143,21 @@ The index of the whole distribution is made by the scripts, which extract its
 packages in parallel and keep the intermediate files:
 
 ```sh
-# Facts, editable reference pages and the index; replaces reference/src.
+# Reference pages and the index from the existing m2-facts.jsonl; replaces
+# reference/src. This is all a change to the page generator needs.
 ./scripts/generate_reference.sh
+
+# Extract the facts of every standard package again first, after a change to
+# the extractor (about half an hour with 4 workers).
+./scripts/generate_reference.sh --extract
 
 # A smaller corpus, including the packages loaded by a fresh M2 session.
 ./scripts/generate_reference.sh packages=default,Text,JSON
 ```
 
-Set `M2_BIN` to choose the Macaulay2 executable and `M2BOOK_JOBS` to control the
-worker count for a full extraction (default: 4). Full extraction resumes completed
+Facts are extracted whenever `m2-facts.jsonl` is missing. Set `M2_BIN` to choose
+the Macaulay2 executable and `M2BOOK_JOBS` to control the worker count for a full
+extraction (default: 4). Full extraction resumes completed
 package checkpoints after interruption; `M2BOOK_CHECKPOINT_DIR` can override their
 location. Keep a custom checkpoint directory exclusive to one extractor version.
 

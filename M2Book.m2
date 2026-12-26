@@ -338,9 +338,11 @@ Node
       installation with its {\tt domain}, its {\tt typicalValue} and its source;
       {\tt options}, each with its {\tt default}, the class of that default
       ({\tt defaultType}) and the type its documentation names
-      ({\tt valueType}); and {\tt option_passing}, how a callable takes options:
+      ({\tt valueType}); {\tt option_passing}, how a callable takes options:
       the keys of its option table, any names, those of the installation a call
-      reaches, or none. {\tt source_location} and {\tt source} give the definition, with
+      reaches, or none; and {\tt dispatch}, which arguments of a method function
+      are looked up by themselves rather than by their class, as its
+      {\tt Dispatch} option declares. {\tt source_location} and {\tt source} give the definition, with
       one-based rows and zero-based columns as @TO locate@ reports them. A fact
       that cannot be determined is null.
   SeeAlso

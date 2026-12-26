@@ -62,8 +62,8 @@ recordProse = text -> (
 -- The facts of an object, in the order a reader asks for them.
 objectFactFields = {("class", referenceField "class"), ("parent", referenceField "parent"),
     ("returns", referenceField "typical_value"), ("package", recordField "package"),
-    ("options accepted", recordField "option_passing"), ("value", recordField "value_string"),
-    ("size", recordField "size"), ("defined at", definedAt),
+    ("options accepted", recordField "option_passing"), ("dispatches on", recordField "dispatch"),
+    ("value", recordField "value_string"), ("size", recordField "size"), ("defined at", definedAt),
     ("protected", recordField "protected"), ("mutable", recordField "mutable")}
 
 -- The objects related to an object, each a label and the field listing them.

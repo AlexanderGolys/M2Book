@@ -378,7 +378,7 @@ freshSessionPackages = () -> (
 crossReferenceFields = {"constructors", "common_operations", "option_key_for"}
 -- The fields an object's summary shows, in order.
 summaryFields = {"name", "kind", "package", "class", "typical_value", "protected",
-    "mutable", "option_passing"}
+    "mutable", "option_passing", "dispatch"}
 
 objectFactsOf = record -> new ObjectFacts from pairs jsonReady new HashTable from record
 

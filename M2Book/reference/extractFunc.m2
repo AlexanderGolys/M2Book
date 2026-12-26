@@ -235,6 +235,19 @@ methodOptionPassing = value -> (
     )
 )
 
+-- What a method function looks a method up by, as its `Dispatch` declares:
+-- "Type" when it looks up its argument itself rather than the argument's
+-- class, or a list of "Thing" and "Type" keying its arguments in order, past
+-- which arguments are looked up by class. `lift` declares {Thing, Type, Type}:
+-- `lift(f, QQ)` looks up `lift(class f, QQ)`. Null when every argument is
+-- looked up by its class, the default, or `methodOptions` cannot tell.
+methodDispatch = value -> (
+    optionTable := try methodOptions value;
+    dispatch := if optionTable =!= null and optionTable#?Dispatch then optionTable#Dispatch;
+    if dispatch === Type then "Type"
+    else if instance(dispatch, List) and member(Type, dispatch) then toString \ dispatch
+)
+
 -- The option table of the function installed for `signature`: a function
 -- built as `{...} >> o -> ...` accepts exactly its keys, which is how the
 -- installations of a forwarding method declare their options.
@@ -270,7 +283,8 @@ funcExtras = (name, value, sym, db, entriesByName) -> (
         CodomainDescription => codomainDescriptionFromHelp h,
         Methods => {},
         Options => {},
-        OptionPassing => methodOptionPassing value
+        OptionPassing => methodOptionPassing value,
+        Dispatch => methodDispatch value
     };
     methods := methodRecords(value, sym, db, entriesByName);
     if #methods > 0 then

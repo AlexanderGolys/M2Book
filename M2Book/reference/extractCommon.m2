@@ -26,7 +26,7 @@ schemaFields = {
     Description, Examples, SeeAlso, Source, SourceLocation,
     DocSource, LastUpdate, VAdded, VLastChange, DocEntries,
     Domain, DomainDescription, EvaluatedOptions, TypicalValue,
-    Exact, CodomainDescription, Options, OptionPassing, ValueString, OptionKeyFor,
+    Exact, CodomainDescription, Options, OptionPassing, Dispatch, ValueString, OptionKeyFor,
     Size, TypicalValueField, Methods, Form, Arity, Side,
     Flexible, Token, Forms, Attributes, Assignment, Operator, Key,
     Default, DefaultType, ValueType, PossibleValues, DocumentedIn, Raw, Filename, StartRow,

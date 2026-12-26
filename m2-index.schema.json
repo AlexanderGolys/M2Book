@@ -196,6 +196,26 @@
             }
           ]
         },
+        "dispatch": {
+          "description": "What a method function looks a method up by, as its Dispatch option declares: \"Type\" when it looks up its argument itself rather than the argument's class, or a list of \"Thing\" and \"Type\" keying its arguments in order, past which arguments are looked up by class; lift declares [\"Thing\", \"Type\", \"Type\"], so lift(f, QQ) looks up lift(class f, QQ). null when every argument is looked up by its class. [method functions]",
+          "oneOf": [
+            {
+              "const": "Type"
+            },
+            {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "Thing",
+                  "Type"
+                ]
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "tags": {
           "description": "Markers on the object: \"undocumented\" when no documentation node covers it, \"runtime value\" when its value is set while the session runs.",
           "type": "array",

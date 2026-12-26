@@ -5,7 +5,7 @@ hoverMarkdownFor = get
 topKeep = set {
     "kind", "name", "normalized_name", "package", "class", "aliases", "extra_keys", "tags",
     "protected", "mutable", "source_location", "source",
-    "typical_value", "methods", "options", "option_passing", "operator",
+    "typical_value", "methods", "options", "option_passing", "dispatch", "operator",
     "parent", "ancestors", "subtypes", "instances"}
 -- Operator installations carry domain/typicalValue (not the old form/arity/side/
 -- flexible, which now live in the top-level `operator` field).

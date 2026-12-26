@@ -5,6 +5,8 @@
 --   M2 --script scripts/enrich_cross_references.m2 input.jsonl output.jsonl
 
 needsPackage "JSON"
+load "./load_package.m2"
+importFrom("M2Book", {"qualifiedKey"})
 
 args := drop(scriptCommandLine, 1);
 inputPath := if #args > 0 then args#0 else "m2-facts.jsonl";
@@ -36,17 +38,13 @@ records = apply(sort apply(#records, i -> (
     (packageOrder#packageName, normalized, i, rec)
 )), item -> item#3);
 
-recordsByName := new MutableHashTable;
-scan(records, rec ->
-    if rec#?"name" and rec#"name" =!= null then
-        recordsByName#(toString rec#"name") = rec);
-
 constructorsForType := new MutableHashTable;
 commonOpsForType := new MutableHashTable;
 optionKeyFor := new MutableHashTable;
 
-scan(keys recordsByName, name -> (
-    rec := recordsByName#name;
+-- Types are keyed by their package-qualified key, as domains and typical
+-- values name them.
+scan(records, rec -> (
     kind := if rec#?"kind" then rec#"kind";
     if kind === "function" or kind === "methodFunction" then (
         funcNorm := rec#"normalized_name";
@@ -75,14 +73,9 @@ enriched := apply(records, rec0 -> (
     rec := new MutableHashTable from rec0;
     kind := if rec#?"kind" then rec#"kind";
     if kind === "type" then (
-        typeNorm := rec#"normalized_name";
-        typeName := rec#"name";
-        rec#"constructors" = sort unique join(
-            sort unique(constructorsForType#typeNorm ?? {}),
-            sort unique(constructorsForType#typeName ?? {}));
-        rec#"common_operations" = sort unique join(
-            sort unique(commonOpsForType#typeNorm ?? {}),
-            sort unique(commonOpsForType#typeName ?? {}))
+        key := qualifiedKey(rec#"package" ?? "Core", rec#"normalized_name");
+        rec#"constructors" = sort unique(constructorsForType#key ?? {});
+        rec#"common_operations" = sort unique(commonOpsForType#key ?? {})
     );
     if kind === "symbol" then (
         symbolNorm := rec#"normalized_name";

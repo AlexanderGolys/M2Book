@@ -32,12 +32,13 @@ compressRecord = rec -> (
 -- Machine reference fields come from the facts base (not the page), so they are
 -- bare names; qualify them to the canonical $package$name key (matching the
 -- book references) using the facts index. Targets absent from the
--- corpus stay bare.
+-- corpus stay bare. References to types arrive already qualified by the
+-- extractor, the only place that can tell same-named types apart.
 factsIndex = new MutableHashTable
 packageIndex = new MutableHashTable
-qualKey = nm -> if instance(nm, String) and factsIndex#?nm then "$" | factsIndex#nm#0 | "$" | nm else nm
+qualKey = nm -> if instance(nm, String) and factsIndex#?nm then qualifiedKey(factsIndex#nm#0, nm) else nm
 qualPackageKey = nm -> if instance(nm, String) and packageIndex#?nm
-    then "$" | packageIndex#nm | "$" | nm else qualKey nm
+    then qualifiedKey(packageIndex#nm, nm) else qualKey nm
 qualList = v -> if instance(v, BasicList) then apply(toList v, qualKey) else v
 -- Scalar fields that name a documented object: `class` is a type, `package` is a
 -- package, alongside `parent`/`typical_value`. All become $package$name keys so a

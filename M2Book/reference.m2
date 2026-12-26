@@ -83,13 +83,12 @@ packageReferenceNames = packageName -> (
 -- Second-pass cross references for type records:
 --   constructorsForType[T] = functions whose typical_value is T
 --   commonOpsForType[T]     = functions with a method whose domain includes T
-buildTypeCrossReferences := recordsByName -> (
+-- Both are keyed by the type's package-qualified key, as domains and typical
+-- values name it.
+buildTypeCrossReferences := records -> (
     constructorsForType := new MutableHashTable;
     commonOpsForType := new MutableHashTable;
-    scan(keys recordsByName, name -> (
-        rec := recordsByName#name;
-        if rec === null then
-            return;
+    scan(records, rec -> (
         if rec#Kind === "function" or rec#Kind === "methodFunction" then (
             funcNorm := rec#NormalizedName;
             tv := if rec#?TypicalValueField and rec#TypicalValueField =!= null then rec#TypicalValueField;
@@ -108,13 +107,9 @@ buildTypeCrossReferences := recordsByName -> (
 -- Second-pass cross reference for symbol records:
 --   optionKeyFor[K] = functions/method functions that accept option key K,
 -- counting both top-level options and per-installation method options.
-buildOptionKeyCrossReferences := recordsByName -> (
+buildOptionKeyCrossReferences := records -> (
     optionKeyFor := new MutableHashTable;
-    scan(
-        keys recordsByName, name -> (
-        rec := recordsByName#name;
-        if rec === null then
-            return;
+    scan(records, rec -> (
         if rec#Kind === "function" or rec#Kind === "methodFunction" then (
             funcNorm := rec#NormalizedName;
             opts := if rec#?Options then rec#Options else {};
@@ -134,22 +129,13 @@ buildOptionKeyCrossReferences := recordsByName -> (
 -- boundaries, then calls this again on the combined corpus to retain the global
 -- second-pass behavior.
 enrichCrossReferences := present -> (
-    recordsByName := new MutableHashTable;
-    scan(present, r -> recordsByName#(r#Name) = r);
-    (constructorsForType, commonOpsForType) := buildTypeCrossReferences recordsByName;
+    (constructorsForType, commonOpsForType) := buildTypeCrossReferences present;
     scan(select(present, r -> r#Kind === "type"), rec -> (
-        typeNorm := rec#NormalizedName;
-        typeName := rec#Name;
-        rec#Constructors = sort unique join(
-            sort unique(constructorsForType#typeNorm ?? {}),
-            sort unique(constructorsForType#typeName ?? {})
-        );
-        rec#CommonOperations = sort unique join(
-            sort unique(commonOpsForType#typeNorm ?? {}),
-            sort unique(commonOpsForType#typeName ?? {})
-        )
+        key := qualifiedKey(rec#(symbol Package) ?? "Core", rec#NormalizedName);
+        rec#Constructors = sort unique(constructorsForType#key ?? {});
+        rec#CommonOperations = sort unique(commonOpsForType#key ?? {})
     ));
-    optionKeyFor := buildOptionKeyCrossReferences recordsByName;
+    optionKeyFor := buildOptionKeyCrossReferences present;
     scan(select(present, r -> r#Kind === "symbol"), rec -> (
         rec#OptionKeyFor = sort unique join(
             sort unique(optionKeyFor#(rec#NormalizedName) ?? {}),
@@ -256,7 +242,7 @@ buildReference = (debugNames, targetPackages) -> (
     -- Name-debasing only collapses `Core$x` onto `x`; other names of the same
     -- object are dropped by isAliasName.
     nameSet := set names;
-    (parentOf, ancestorsOf, childrenOf, instancesOf) := buildTypeHierarchy(names, runtimeDict);
+    childrenOf := buildSubtypes(names, runtimeDict);
     -- Generation timestamp, ISO 8601 UTC (schema's ISODateTime).
     nowIso := replace("[[:space:]]+$", "", get "!date -u +%Y-%m-%dT%H:%M:%SZ");
     records := apply(names, name -> (
@@ -295,7 +281,7 @@ buildReference = (debugNames, targetPackages) -> (
             else if kind === "function" then
             extractPlainFunction(name, sym, val, db, docEntriesByName)
             else if kind === "operator" then extractOperator(name, sym, val, db, docEntriesByName)
-            else if kind === "type" then extractType(name, sym, val, db, docEntriesByName, parentOf, ancestorsOf, childrenOf, instancesOf)
+            else if kind === "type" then extractType(name, sym, val, db, docEntriesByName, childrenOf)
             else if kind === "package" then extractPackage(name, sym, val, db, docEntriesByName)
             else if kind === "symbol" then extractSymbol(name, sym, val, db, docEntriesByName)
             else if kind === "table" then extractTable(name, sym, val, db, docEntriesByName)

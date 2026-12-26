@@ -112,7 +112,7 @@ testCase("options survive the pipeline", () -> (
             name | " taking options as " | passing, null));
     degreeLimit := optionNamed(byName#"End"#"options", "DegreeLimit");
     expect(degreeLimit#"valueType" == "ZZ", "the documented type of DegreeLimit", null);
-    expect(degreeLimit#"defaultType" == "Nothing", "the class of its default", null);
+    expect(degreeLimit#"defaultType" == "$Core$Nothing", "the class of its default, qualified by package", null);
     compiled := recordsByName drop(assembleIndex(dir, facts), 1);
     end := compiled#"End";
     expect(end#"option_passing" == "table", "option passing in the index", null);

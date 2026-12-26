@@ -226,6 +226,23 @@ isMethodFunctionClass = className -> methodFunctionClassNames#?className
 
 referenceKey = value -> if value =!= null then normalizeName(toString(value))
 
+-- The canonical key of the object a package binds to a normalized name, the key
+-- its record is found under: ("Complexes", "Complex") gives "$Complexes$Complex".
+qualifiedKey = (packageName, normalized) -> "$" | packageName | "$" | normalized
+
+-- The bare name a reference key spells: "$Core$Ring" reads "Ring".
+refName = key -> last separate("[$]", key)
+
+-- The reference key of a runtime value. A type is qualified by the package
+-- defining it, as its own record is: its bare name may name types of several
+-- packages, Complexes' Complex and SRdeformations' Complex, and only the value
+-- tells which one is meant. Other values keep their bare key.
+valueReferenceKey = value -> (
+    packageName := if instance(value, Type) then try toString package value;
+    if packageName === null then referenceKey value
+    else qualifiedKey(packageName, normalizedNameForRecordName toString value)
+)
+
 shortNameForRecordName = name -> (
     parts := separate("[$]", name);
     if #parts > 1 then
@@ -981,7 +998,7 @@ extractCommon = (name, sym, value, db, entriesByName) -> (
         ExtraKeys => extraKeysForRecord(entriesByName, name),
         Aliases => aliasesForName(sym, name),
         symbol Package => referenceKey(packageForSymbol sym),
-        Class => referenceKey(className),
+        Class => valueReferenceKey class value,
         Properties => propertiesFromClass(className),
         Tags => tags,
         -- wire form: the Indeterminate enum becomes the schema's `boolean?`

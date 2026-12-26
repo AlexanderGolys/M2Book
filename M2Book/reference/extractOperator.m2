@@ -57,7 +57,7 @@ assignmentForms = sym -> (
     specific := select(toList ms, m ->
         instance(m, Sequence) and any(drop(toList m, 1), t -> not genericAssignTypes#?t));
     apply(specific, m -> hashTable {
-        Domain => apply(drop(toList m, 1), referenceKey)
+        Domain => methodDomainFromSignature m
     }))
 
 operatorInfoForSymbol = sym -> if operatorAttributes#?sym then (

@@ -1,6 +1,5 @@
 -- Render reference pages through the same Markdown documents as the book.
 get' = (record, key) -> if record#?key then record#key else null
-refName = key -> last separate("[$]", key)
 
 -- Facts supplied by a corpus take precedence over fresh runtime inspection.
 bookFacts = new MutableHashTable
@@ -13,6 +12,9 @@ bookFactsFor = key -> (
 
 -- A record's field, read as a fact: its value, or null when absent.
 recordField = name -> record -> get'(record, name)
+
+-- A field holding a reference key, read as the name it spells, or null.
+referenceField = name -> record -> (key := get'(record, name); if key =!= null then refName key)
 
 -- Where a record is defined, file:row, or null when unknown.
 definedAt = record -> (
@@ -40,8 +42,8 @@ metadataValue = value -> (
 -- -- stop after the Gröbner basis in this degree has been computed".
 optionItem = option -> (
     allowed := get'(option, "possibleValues") ?? {};
-    facts := factItems(option, {("takes", recordField "valueType"),
-        ("default of class", recordField "defaultType"),
+    facts := factItems(option, {("takes", referenceField "valueType"),
+        ("default of class", referenceField "defaultType"),
         ("one of", o -> if #allowed > 0 then demark(", ", apply(allowed, toString))),
         ("documented in", recordField "documented_in")});
     description := get'(option, "description") ?? "";
@@ -58,22 +60,24 @@ recordProse = text -> (
 )
 
 -- The facts of an object, in the order a reader asks for them.
-objectFactFields = {("class", recordField "class"), ("parent", recordField "parent"),
-    ("returns", recordField "typical_value"), ("package", recordField "package"),
+objectFactFields = {("class", referenceField "class"), ("parent", referenceField "parent"),
+    ("returns", referenceField "typical_value"), ("package", recordField "package"),
     ("options accepted", recordField "option_passing"), ("value", recordField "value_string"),
     ("size", recordField "size"), ("defined at", definedAt),
     ("protected", recordField "protected"), ("mutable", recordField "mutable")}
 
 -- The objects related to an object, each a label and the field listing them.
+-- Ancestors and subtypes are listed by reference keys, shown as their names.
+referenceListFields = set {"ancestors", "subtypes"}
 relatedFields = {("ancestors", "ancestors"), ("subtypes", "subtypes"),
     ("instances", "instances"), ("constructors", "constructors"),
     ("common operations", "common_operations"), ("option key for", "option_key_for"),
     ("document tags", "extra_keys"), ("tags", "tags"), ("aliases", "aliases")}
 
 -- The facts of a method installation, in the order a reader asks for them.
-installationFactFields = {("returns", recordField "typicalValue"),
+installationFactFields = {("returns", referenceField "typicalValue"),
     ("return type exact", recordField "exact"),
-    ("domain", installation -> demark(", ", installation#"domain")),
+    ("domain", installation -> demark(", ", refName \ installation#"domain")),
     ("options accepted", recordField "option_passing"), ("defined at", definedAt)}
 
 -- The runtime facts of an object, the end of its page under help's own title
@@ -86,6 +90,7 @@ programmerSection = record -> (
         if #options == 0 then {} else {MdHeading(3, "Options"), MdList apply(options, optionItem)},
         flatten apply(relatedFields, (label, name) -> (
             related := get'(record, name) ?? {};
+            if referenceListFields#?name then related = refName \ related;
             if #related == 0 then {} else {MdPara join({label | ": "},
                 between(", ", apply(related, name -> MdCodeSpan name)))})),
         if operator === null then {} else {MdHeading(3, "Operator"), metadataValue operator},

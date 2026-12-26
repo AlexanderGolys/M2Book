@@ -1,22 +1,19 @@
 
 -- ---------------------------------------------------------------------------
 -- Signature helpers. `methods f` returns a NumberedVerticalList of
--- Sequence values; each Sequence is `(name, ...domain-types)`. We convert
--- to a list of strings for hashing and JSON.
+-- Sequence values; each Sequence is `(name, ...domain-types)`. Installation
+-- names spell its items as strings, `ring(Complex)`; the domain keeps each type
+-- by its package-qualified key, `$Complexes$Complex`.
 -- ---------------------------------------------------------------------------
 
 signatureItems = sig -> if instance(sig, Sequence) then apply(toList sig, item -> toString item) else {toString sig}
 
-methodDomainFromSignature = signature -> (
-    if #signature <= 1 then
-        {}
-    else
-        apply(drop(signature, 1), referenceKey)
-)
+methodDomainFromSignature = signature -> apply(drop(toList signature, 1), valueReferenceKey)
 
+-- The installation name of the signature given by its items as strings.
 methodNormalizedName = signature -> (
     methodName := if #signature == 0 then "" else first signature;
-    domain := methodDomainFromSignature signature;
+    domain := apply(drop(signature, 1), referenceKey);
     normalizedNameForRecordName(methodName) | "(" | demark(",", domain) | ")"
 )
 
@@ -77,7 +74,7 @@ codomainForMethod = (methodKey, entriesByName) -> (
 -- typical value, plus any brief/description/examples specific to this method.
 -- typicalValue is null when typicalValues has no concrete type (Thing excluded).
 methodRecord = (signature, packageKey, typicalValue, brief, description, examples, sourceLoc) -> (
-    installationName := methodNormalizedName signature;
+    installationName := methodNormalizedName signatureItems signature;
     installationNormalized := normalizeName installationName;
     rec := new MutableHashTable from methodBaseRecord(
         installationName, installationNormalized, packageKey,
@@ -117,7 +114,7 @@ methodRecords = (methodSource, sym, db, entriesByName) -> (
         fe := examplesFromHelp fnH;
         apply(0..(length ms - 1), i -> (
             sig := ms#i;
-            tv := if typicalValues#?sig and typicalValues#sig =!= Thing then referenceKey typicalValues#sig;
+            tv := if typicalValues#?sig and typicalValues#sig =!= Thing then valueReferenceKey typicalValues#sig;
             -- An undocumented installation inherits the parent help verbatim,
             -- so asking M2 to render it only to compare equal fields is wasted.
             mh := if methodHasOwnDocumentation(sig, entriesByName)
@@ -127,7 +124,7 @@ methodRecords = (methodSource, sym, db, entriesByName) -> (
             md := descriptionFromHelp mh;
             me := examplesFromHelp mh;
             merge(
-                methodRecord(signatureItems(sig), pkg, tv,
+                methodRecord(sig, pkg, tv,
                     if toString mb != toString fb then mb,
                     if md != fd then md else "",
                     if toString me != toString fe then
@@ -154,7 +151,7 @@ methodRecords = (methodSource, sym, db, entriesByName) -> (
 typicalValueRecord = value -> (
     optionTable := try methodOptions value;
     if optionTable =!= null and optionTable#?TypicalValue and optionTable#TypicalValue =!= Thing then
-        referenceKey(optionTable#TypicalValue)
+        valueReferenceKey optionTable#TypicalValue
 )
 
 -- The entries of help's "Optional inputs" synopsis section of a function, each
@@ -204,7 +201,7 @@ optionEntry = (opt, h) -> (
         hashTable {
             Key => referenceKey(optName),
             Default => safeString last opt,
-            DefaultType => referenceKey class last opt,
+            DefaultType => valueReferenceKey class last opt,
             ValueType => valueType,
             Description => description ?? "",
             DocumentedIn => documentedIn,
@@ -301,7 +298,7 @@ extractFunc = (name, sym, value, db, entriesByName) -> fillMissingFields(
 
 plainTypicalValue = value -> (
     if typicalValues#?value and typicalValues#value =!= Thing then
-        referenceKey typicalValues#value
+        valueReferenceKey typicalValues#value
 )
 
 plainOptionRecords = (value, h) -> optionRecords(try options value, h)
@@ -318,8 +315,8 @@ plainOptionPassing = value -> if instance(try options value, OptionTable) then "
 curatedPlainSignatures = hashTable {
     "Core$protect" => {
         hashTable {
-            Domain => {"Symbol"},
-            TypicalValue => "Symbol",
+            Domain => {Symbol},
+            TypicalValue => Symbol,
             Exact => true
         }
     }
@@ -331,9 +328,9 @@ curatedPlainSignatureRecords = (name, sym) -> (
     specs := curatedPlainSignatures#key ?? {};
     apply(specs, spec -> (
         rec := new MutableHashTable from methodRecord(
-            prepend(name, spec#Domain),
+            toSequence prepend(name, spec#Domain),
             referenceKey packageName,
-            referenceKey(spec#TypicalValue),
+            valueReferenceKey spec#TypicalValue,
             "", "", {}, null
         );
         rec#Exact = spec#Exact;
